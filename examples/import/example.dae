@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
+<asset><created>2026-12-28T00:00:00Z</created><modified>2026-12-28T00:00:00Z</modified><up_axis>Y_UP</up_axis></asset>
+<library_geometries><geometry id="road"><mesh>
+<source id="positions"><float_array id="coordinates" count="12">-4 0 2 4 0 2 4 0 -2 -4 0 -2</float_array>
+<technique_common><accessor source="#coordinates" count="4" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>
+<vertices id="verts"><input semantic="POSITION" source="#positions"/></vertices>
+<triangles count="2"><input semantic="VERTEX" source="#verts" offset="0"/><p>0 1 2 2 3 0</p></triangles></mesh></geometry></library_geometries>
+<library_visual_scenes><visual_scene id="map"><node id="Road"><instance_geometry url="#road"/></node></visual_scene></library_visual_scenes><scene><instance_visual_scene url="#map"/></scene>
+</COLLADA>

@@ -1,0 +1,7 @@
+PySide6-Essentials==6.8.3
+shiboken6==6.8.3
+numpy==2.2.6
+moderngl==5.12.0
+glcontext==3.3.0
+manifold3d==4.0.0
+assimp_py==1.2.0

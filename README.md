@@ -1,0 +1,132 @@
+# Gridform 0.4.1
+
+Editor desktop de blocos em 3D para planejar mapas FPS em studs. A interface pode ser usada em português, espanhol ou inglês.
+
+## Windows 10 ou 11, 64 bits
+
+1. Instale **Python 3.13 ou 3.12 x64** com pip e o Python Launcher ou a opção de adicionar o Python ao PATH. Se já tiver essa versão, pule a instalação.
+2. Extraia o ZIP inteiro para uma pasta gravável, como Documentos. Mantenha a pasta wheels junto do run.bat.
+3. Abra run.bat. Na primeira execução ele cria .venv e instala os pacotes locais. Aguarde a janela aparecer. Nas próximas execuções, use o mesmo arquivo.
+4. Use File > Open e escolha examples/Foundry.gridform. Use Save As para trabalhar numa cópia.
+
+A placa de vídeo precisa de um driver com OpenGL 3.3. O pacote contém PySide6 Essentials e Shiboken 6.8.3, NumPy 2.2.6, Manifold3D 4.0.0, assimp_py 1.2.0, ModernGL 5.12.0 e glcontext 3.3.0 para CPython 3.13 ou 3.12 x64 no Windows. A instalação dos pacotes funciona offline. Blender, Roblox Studio, compiladores e PyInstaller são dispensáveis nesta fase.
+
+## Idioma e preferências
+
+Use Edit > Preferences… (Ctrl+,), escolha Português (Brasil), Español ou English e confirme. A alteração é imediata. O idioma fica salvo ao reiniciar. Nomes dos objetos da cena, histórico do console e nomes de arquivos mantêm o texto original. Algumas mensagens técnicas de bibliotecas externas podem aparecer em inglês.
+
+### Unidade de comprimento
+
+Em Editar > Preferências (Ctrl+,), selecione studs do Roblox, metros, centímetros, milímetros, pés, polegadas ou unidades Hammer. A unidade persiste neste computador. O Gridform usa 1 stud = 28 cm, seguindo https://create.roblox.com/docs/physics/units. Para Hammer, o preset adotado aqui é 16 HU = 1 pé. Nesse preset, 1 HU equivale a 1,905 cm.
+
+O inspetor, a posição do cursor, as dimensões, a altura, a base, a velocidade de voo e os campos de distância de extrusão, chanfro e espessura usam a unidade escolhida. Por exemplo, uma parede de 10 studs aparece como 2,8 m ou 280 cm. A troca mantém o espaçamento físico da grade. Para desenhar em incrementos de 50 cm, selecione 0,5 m na grade depois de escolher metros. Em versões anteriores à 0.4.1, os passos adicionais da grade podem impedir a abertura de um projeto. Para retrocompatibilidade, escolha um passo original como 1 stud antes de salvar uma cópia.
+
+A mudança não altera a geometria, o histórico nem a escala de importação e exportação. O projeto continua em studs. Para o Studio, mantenha a exportação glTF com fator 1. As rotações continuam em graus e a inserção de face usa porcentagem.
+
+## Importar modelos para o Gridform
+
+1. Use Arquivo > Importar… ou Ctrl+I. Selecione um OBJ, FBX, glTF, GLB, PLY, STL ou DAE. Para testar, experimente examples/import/example.obj ou examples/Foundry.gltf.
+2. Mantenha o MTL junto do OBJ e preserve os caminhos dos buffers .bin de um glTF externo. Prefira um GLB quando quiser transportar tudo em um arquivo.
+3. Escolha a escala. Comece em 1 para um arquivo gerado no Gridform. Se estiver deitado, desfaça e tente converter Z vertical em Y vertical.
+4. Mantenha as coordenadas do arquivo ou centralize o conjunto na grade, com o ponto mais baixo na altura Base Y. A posição relativa entre as peças é preservada.
+5. Confirme. O editor seleciona e enquadra as malhas na cena atual. Ctrl+Z remove a importação inteira. Salve o projeto .gridform para manter a geometria editável sem depender do modelo original.
+
+A importação lê malhas trianguladas estáticas, transformações, nomes e cores básicas quando disponíveis. Não mantém a hierarquia original, texturas, UVs, rig, animações, luzes ou câmeras. As UVs são recalculadas ao exportar. Geometria duplicada em costuras é unida por posição dentro de cada malha. Para mapas densos, prefira importar por setores. A leitura usa outro processo, mas a exibição de muitas arestas pode reduzir o desempenho. Projetos com cores personalizadas importadas devem ser abertos na versão 0.4 ou posterior. Guarde uma cópia antes de atualizar.
+
+## Importar no Roblox Studio
+
+Use de preferência o glTF que funcionou no Studio. Teste examples/TestCube.gltf para conferir a escala. O cubo tem 4 unidades em cada eixo.
+
+Reabra o projeto .gridform e gere um arquivo novo. A atualização não altera exportações antigas. Em File > Export glTF… (Ctrl+Alt+E) o editor gera um único .gltf com dados embutidos, sem precisar de um arquivo .bin ao lado. Use File > Import no Studio. Confira a escala na prévia, o tamanho do cubo, os materiais e as colisões. O formato glTF define unidades métricas e leitores podem aplicar conversões. Use o fator de escala se necessário. Para manter os objetos separados, deixe Merge Meshes desligado.
+
+O leitor de modelos agora reconhece as cores dos FBX novos. O FBX da versão anterior falhou no Studio e ainda falta validar esta revisão nele.
+
+## Exportação FBX
+
+Em Exportador FBX, Gridform usa o gravador interno. Blender (opcional) grava o arquivo final com uma instalação local do Blender. Escolha o blender.exe instalado quando solicitado. O editor lembra o caminho e usa uma cena temporária. Testado com Blender 4.3.2 no Linux. Não é preciso ter Blender para importar modelos, editar mapas ou exportar em glTF.
+
+Abra seu .gridform em File > Open. Use File > Export FBX… (Ctrl+Shift+E). Escolha All visible para o mapa inteiro visível ou Selection only para exportar só os objetos visíveis selecionados. Em Folder, cole o caminho completo de uma pasta existente ou clique em Browse… e escolha uma pasta. O destino inicial é Downloads, ou a pasta pessoal se Downloads não existir. Depois de exportar, o editor lembra a pasta. Digite o nome em File name, confira Save to e clique em Export FBX. O editor verifica o cabeçalho e o tamanho do arquivo e mostra o caminho. Use Open folder para abrir o diretório ou Copy path para copiar o caminho completo. File > Last FBX export… procura o último FBX registrado que ainda existe, inclusive nos logs da versão 0.3.1. A exportação não salva as alterações no projeto original. Guarde também o .gridform para continuar editando.
+
+Para Roblox Studio, comece com fator 1.0. Em File > Import, selecione o FBX, confira Scale Unit = Studs e deixe Merge Meshes desligado para peças separadas. Confira a prévia e as dimensões antes de confirmar. Verifique Anchored e as colisões das peças estáticas no Studio. Guia oficial em https://create.roblox.com/docs/studio/importer
+
+O exportador gera FBX binário 7.4 com Y para cima, uma malha triangulada por objeto, pivô no centro do objeto, normais de face, UVs por projeção e materiais de cor básica. As rotações são aplicadas nos vértices. O fator multiplica as posições e dimensões. Não exporta imagens, colisões personalizadas, animações nem entidades Roblox. A importação de materiais pode variar entre programas. Por convenção do arquivo, uma unidade numérica é um centímetro em leitores métricos. Para 1 unidade do Gridform corresponder a 1 metro no Blender, exporte com fator 100.
+
+O pacote inclui os dois exemplos em FBX. O exportador roda sem Blender e sem SDK externo. Os testes no Blender 4.3.2 confirmaram geometria, posições, materiais e canais UV de ambos os exemplos. Importação no Studio e execução nativa no Windows ainda precisam ser verificadas.
+
+## Modelagem na versão 0.3
+
+Escolha Shape na barra superior. B permite desenhar outra peça do tipo atual. Ajuste Segments antes de criar cilindros, cones, esferas, arcos e escadas. Nas escadas, o campo controla o número de degraus. Prism é triangular. Plane cria uma superfície aberta no plano da vista. As formas são convertidas em geometria editável na criação.
+
+| Tecla ou comando | Como usar |
+| --- | --- |
+| V | Selecione a peça e clique num vértice. Ctrl+clique adiciona outros. Arraste um eixo na câmera ou arraste um marcador nas vistas 2D. |
+| 2 | Selecione o quadrado azul no meio da aresta. Arraste para mover os dois extremos. |
+| 3 | Clique diretamente na superfície na câmera. Nas vistas 2D, use o marcador central da face. |
+| Tab | Alterne entre vértices, arestas e faces. |
+| Ctrl+E | Extrude avança a face selecionada pela normal, em studs. Também dá volume a um Plane. |
+| I | Inset cria uma face interna. O percentual controla a redução em direção ao centro. |
+| Ctrl+B | Bevel corta a aresta selecionada. No modo de objeto, corta todas as arestas externas. |
+| Ctrl+H | Hollow cria uma cavidade interna fechada. Para ver o interior, faça uma abertura com Carve ou corte a peça. |
+| C | Selecione o sólido, pressione C e arraste uma linha atravessando a peça numa vista 2D. As duas metades ficam selecionadas. |
+| Geometry > Carve | Selecione a parede e os cortadores. A peça que aparece primeiro na hierarquia é a base. As demais são subtraídas e consumidas. |
+| Geometry > Union ou Intersection | Combina os sólidos selecionados ou mantém o volume comum. Ctrl+Z desfaz a operação inteira. |
+
+**Exercício rápido.** Abra Foundry e pressione 3. Clique na face inclinada da rampa azul na câmera. Pressione I e confirme 25%. Pressione Ctrl+E e confirme 1 stud. A face interna sobe e a borda fica no lugar. Para criar uma rampa do zero, desenhe um bloco com B, use 2 e leve uma aresta superior até a inferior correspondente. Vértices coincidentes se fundem.
+
+**Limitações.** Bevel e Hollow exigem sólidos convexos. Inset trabalha com faces convexas. Cortes e booleanas devolvem triângulos editáveis e usam a cor da primeira peça. Use sólidos fechados nas operações booleanas. Faces torcidas podem ser trianguladas e edições extremas podem criar autointerseções. A edição de componentes grava a geometria nos eixos do mundo e recalcula o centro e as dimensões. Nas vistas 2D, pontos sobrepostos podem selecionar o primeiro candidato. Use outro ângulo para separar os alvos. Para Roblox, use glTF ou FBX. Ainda não há exportação RBXMX.
+
+## Quatro vistas
+
+O tema claro é o padrão. Desmarque Window > Classic theme para usar grafite. A câmera fica à esquerda em cima. Top usa X/Z, Front usa X/Y e Side usa Z/Y. Y é a altura em studs. Mova as divisórias para ajustar os tamanhos. Use Space na vista ativa ou clique duas vezes para maximizar e restaurar. O console fica em Window.
+
+Nas vistas 2D, B desenha um retângulo. Solte o mouse para criar. Em Top, Base Y e Height configuram a altura. Em Front e Side, a altura é desenhada e Height define a espessura no eixo oculto, centrada em zero. A roda aproxima no cursor. Arraste com o botão do meio ou direito para deslocar a vista.
+
+Use 1 e arraste uma borda ou a cruz central para mover. Arraste uma alça branca para redimensionar uma caixa sem rotação pela borda ou pelo canto. Mantenha Ctrl para selecionar várias peças ou arraste no espaço vazio para incluir as peças inteiras dentro do retângulo. Em E, arraste horizontalmente pelo contorno para girar em torno do eixo perpendicular à vista. F enquadra a seleção nas quatro vistas. Escape cancela um arraste.
+
+Para atualizar, extraia tudo em outra pasta e abra run.bat. Evite py main.py fora do ambiente virtual. O editor lê os projetos das versões 0.1 e 0.2. Salve com outro nome para preservar o original. As versões antigas não leem o formato 2.
+
+## Primeiro mapa
+
+Use Ctrl+N para começar vazio. Ajuste Base Y para a elevação da base e Height para a altura da próxima peça. Pressione B, clique e arraste na grade até ver um bloco com as dimensões desejadas. Solte para confirmar. A largura e a profundidade devem ocupar pelo menos uma célula com Snap ativo. Para construir em cima de um piso com base 0 e altura 2, defina Base Y como 2.
+
+Aperte 1 e clique em uma peça. Use W, E ou R e arraste uma linha colorida para editar um eixo. Para precisão, digite valores no Object Inspector. Position representa o centro. Size representa as dimensões locais. A rotação usa graus. Com várias peças, cada uma gira e muda de tamanho em torno do próprio centro.
+
+| Controle | Ação |
+| --- | --- |
+| RMB + mouse e WASD | Olhar e voar |
+| Q / E com RMB, Shift | Descer, subir e acelerar |
+| Roda, roda com RMB | Avançar ou recuar, ajustar velocidade |
+| MMB e arrastar | Deslocar câmera |
+| F, Home | Enquadrar seleção ou cena, restaurar câmera |
+| Ctrl + clique | Alternar peça na seleção |
+| Ctrl+A, Ctrl+D, Delete | Selecionar visíveis, duplicar, excluir |
+| W / E / R | Mover, rotacionar, redimensionar |
+| B / 1 / Escape | Construir, selecionar, cancelar arraste |
+| [ e ] | Diminuir e aumentar grade. Também há uma lista na barra superior |
+| Shift+Z | Alternar wireframe triangulado |
+| Ctrl+Z / Ctrl+Y | Desfazer e refazer |
+| Ctrl+N / O / S com Ctrl | Novo, abrir e salvar |
+| Ctrl+Shift+S | Salvar como |
+| F1 | Ver controles |
+
+O snap dos gizmos usa incrementos relativos ao início do arraste e 15 graus na rotação. Os campos numéricos permitem valores livres. Na hierarquia, desmarque para ocultar. Clique duas vezes para enquadrar. Window restaura painéis fechados.
+
+## Arquivos e diagnóstico
+
+O editor guarda layout, logs e uma cópia de recuperação em %USERPROFILE%\.gridform. A cada 60 segundos, se houver alterações, ele atualiza recovery.gridform. Após interrupção inesperada, aceite a recuperação e salve com outro nome. Um encerramento normal com descarte apaga a recuperação. Mantenha uma instância aberta por vez.
+
+Se mover a instalação ou trocar de Python, feche o editor, renomeie .venv e execute run.bat novamente. Se o erro mencionar OpenGL, confira o driver da placa e editor.log. Para diagnosticar no PowerShell, use os comandos abaixo dentro da pasta extraída.
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --no-index --find-links=wheels -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe main.py
+.\.venv\Scripts\python.exe -m unittest discover -v
+```
+
+## Limites e validação
+
+Quatro vistas e brushes poligonais. O projeto salva a câmera quando você salva o arquivo. Mover só a câmera não ativa o aviso de alterações. O grid é uma referência visual de fundo. Peças sobrepostas ou faces coplanares de dois blocos podem piscar. Para visualizar a cena de exemplo, veja preview.png, composta a partir da interface Qt fora da tela e do render OpenGL separado.
+
+A suíte usa Qt offscreen com uma superfície de teste para entrada e EGL/Mesa para o render no Linux. Falta validar a integração nativa de QOpenGLWidget com o driver Windows, o launcher e o desempenho na RX 550. O roadmap lista as fases seguintes.
