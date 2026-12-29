@@ -56,7 +56,7 @@ class Core(unittest.TestCase):
                 (state.blocks, c, step, snap),
                 (self.s.blocks, Camera().data(), 0.125, False),
             )
-            path.write_text(path.read_text().replace('"version": 2', '"version": 8'))
+            path.write_text(path.read_text().replace('"version": 3', '"version": 8'))
             with self.assertRaises(ValueError):
                 load(path)
             with self.assertRaises(ValueError):

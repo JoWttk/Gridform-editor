@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QSplitter, QWidget
 from gridform.core.polygons import drawn, edges, vec
 from gridform.core.polygons import world as corners
 from gridform.core.solids import clip
+from gridform.core.spatial import rotate_selection
 
 from .components import MODES
 from .language import t
@@ -218,17 +219,17 @@ class Plan(QWidget):
                 self.view.parts.create(),
             )
             return
-        for pt, d in self.handles():
+        alt = bool(e.modifiers() & Qt.AltModifier)
+        for pt, d in [] if alt else self.handles():
             if max(abs(pt - xy)) < 5:
                 self.drag = ("Resize", pos, d)
                 return
         hit = self.hit(xy)
         ctrl = bool(e.modifiers() & Qt.ControlModifier)
         if hit:
-            if ctrl:
-                self.editor.history.select(state.selected ^ {hit.id})
-            elif hit.id not in state.selected:
-                self.editor.history.select([hit.id])
+            ids = state.clicked(hit, alt=alt, ctrl=ctrl)
+            if ctrl or alt or not ids <= state.selected:
+                self.editor.history.select(ids)
             if not ctrl:
                 self.drag = (
                     "Rotate" if self.view.mode == "Rotate" else "Move",
@@ -238,7 +239,7 @@ class Plan(QWidget):
             self.editor.refresh()
         else:
             self.area = QRectF(e.position(), e.position())
-            self.drag = ("Area", xy, state.selected if ctrl else frozenset())
+            self.drag = ("Area", xy, (state.selected if ctrl else frozenset(), alt))
         self.update()
 
     def transform(self, pos, xy):
@@ -260,16 +261,15 @@ class Plan(QWidget):
             shift[self.axes] = delta
             return self.view.parts.move(state, shift)
 
+        if mode == "Rotate":
+            amount = (xy[0] - arg[0]) * 0.6
+            return rotate_selection(
+                state, self.depth, round(amount / 15) * 15 if self.view.snap else amount
+            )
+
         def edit(b):
             center = np.array(b.pos, float)
             size = np.array(b.size, float)
-            if mode == "Rotate":
-                amount = (xy[0] - arg[0]) * 0.6
-                rot = list(b.rot)
-                rot[self.depth] += (
-                    round(amount / 15) * 15 if self.view.snap else float(amount)
-                )
-                return replace(b, rot=tuple(rot))
             if mode == "Resize":
                 new = np.maximum(0.001, size[self.axes] + delta * arg)
                 center[self.axes] += (new - size[self.axes]) * arg / 2
@@ -319,14 +319,17 @@ class Plan(QWidget):
             except ValueError as error:
                 self.view.message.emit(t(str(error)))
         elif mode == "Area":
-            ids = set(arg)
+            base, alt = arg
+            ids = set()
             for b in self.editor.history.state.blocks:
                 pts = self.points(b)
                 if b.visible and self.area.contains(
                     QRectF(QPointF(*pts.min(0)), QPointF(*pts.max(0)))
                 ):
                     ids.add(b.id)
-            self.editor.history.select(ids)
+            self.editor.history.select(
+                base | (ids if alt else self.editor.history.state.expand(ids))
+            )
             self.editor.refresh()
         elif mode != "Pan" and self.view.preview:
             result = self.view.preview

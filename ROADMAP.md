@@ -13,12 +13,15 @@
 
 ## Phase 2 — Level design
 
+- [x] Static rig playtest, camera modes and dockable reference viewer.
+
+- [x] Selection groups and direct member selection.
 - [x] Length preferences and grid steps in seven units.
 
 - [x] Share one scene across top, front, side and perspective cameras. Add viewport maximize, orthographic drawing and marquee selection.
 - [x] Add nine shapes, shared polygon projections, component editing, auto-weld, clip, CSG, convex hollow and bevel, inset and extrusion.
 - [ ] Extend mesh validation to self-intersections, improve non-planar face editing, support concave bevels, subdivide, alignment, array and mirror.
-- [ ] Add editable stairs, arches and remaining architectural generators, measurement, surface/vertex snapping, folders, groups, locks, layers and clipboard.
+- [ ] Add editable stairs, arches and remaining architectural generators, measurement, surface/vertex snapping, folders, locks, layers and clipboard.
 
 ## Phase 3 — Materials and interchange
 
@@ -29,7 +32,8 @@
 - [x] Native FBX material field fix and optional Blender export path.
 - [ ] Verify both new FBX variants in Studio on Windows. The earlier native FBX failed there.
 
-- [ ] Add image import, procedural library, material and asset browsers, per-face assignments, UV tools and embedded texture storage.
+- [x] Local texture gallery, image import, RGB, repeat, stretch and tint.
+- [ ] Per-face assignments, UV tools and embedded texture storage.
 - [ ] Prioritize OBJ/MTL, GLB and RBXMX, and retain single-file glTF. Test studs, axis conversion, grouping, selected objects, collisions and SpawnLocations. Export custom meshes separately without fabricated asset IDs.
 
 ## Phase 4 — Advanced workflows

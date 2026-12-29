@@ -12,19 +12,21 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPlainTextEdit,
+    QScrollArea,
     QToolBar,
 )
 
 from gridform.core.scene import GRID, History, State, load, save
 from gridform.core.spatial import Camera
 
-from . import modeling
+from . import modeling, play
 from .export_dialog import export_scene, locate_export
 from .import_dialog import import_model
 from .language import apply_language, controls, preferences, t
 from .lengths import LengthField, apply_unit, show_lengths
 from .ortho import Workspace
 from .panels import Hierarchy, Inspector
+from .reference import Reference
 from .style import CLASSIC, PATHS, STYLE, icon
 from .viewport import Viewport
 
@@ -66,7 +68,14 @@ class Editor(QMainWindow):
         ]:
             dock = QDockWidget(title, self)
             dock.setObjectName(title)
-            dock.setWidget(widget)
+            if widget == self.inspector:
+                scroll = QScrollArea()
+                scroll.setWidgetResizable(True)
+                scroll.setWidget(widget)
+                scroll.setMinimumHeight(160)
+                dock.setWidget(scroll)
+            else:
+                dock.setWidget(widget)
             self.addDockWidget(
                 Qt.BottomDockWidgetArea
                 if widget == self.console
@@ -77,12 +86,16 @@ class Editor(QMainWindow):
             self.docks.append(dock)
         self.resizeDocks([self.docks[2]], [90], Qt.Vertical)
         self.docks[2].hide()
+        self.reference = Reference(self)
+        self.docks.append(self.reference)
+        self.menus["Window"].addAction(self.reference.toggleViewAction())
         self.build_actions()
         self.theme_action = self.action("Window", "Classic theme", "", self.theme)
         self.theme_action.setCheckable(True)
         self.theme_action.setChecked(self.settings.value("classic", True, type=bool))
         self.theme()
-        self.resizeDocks([self.docks[0]], [280], Qt.Horizontal)
+        self.resizeDocks([self.docks[0]], [324], Qt.Horizontal)
+        self.resizeDocks(self.docks[:2], [185, 515], Qt.Vertical)
         self.default = self.saveState()
         if self.settings.contains("quad_layout"):
             self.restoreState(self.settings.value("quad_layout"))
@@ -158,6 +171,18 @@ class Editor(QMainWindow):
         self.duplicate_action = self.action(
             "Object", "Duplicate", "Ctrl+D", self.duplicate, bar
         )
+        self.group_action = self.action(
+            "Object",
+            "Group",
+            "Ctrl+G",
+            lambda: self.commit("Group", self.history.state.group_selection()),
+        )
+        self.ungroup_action = self.action(
+            "Object",
+            "Ungroup",
+            "Ctrl+Shift+G",
+            lambda: self.commit("Ungroup", self.history.state.ungroup_selection()),
+        )
         self.delete_action = self.action(
             "Object",
             "Delete",
@@ -166,6 +191,16 @@ class Editor(QMainWindow):
             bar,
         )
         self.action("View", "Focus", "F", self.frame, bar)
+        bar.addSeparator()
+        self.play_action = self.action(
+            "Tools", "Play", "F5", lambda: play.start(self), bar
+        )
+        bar.widgetForAction(self.play_action).setToolButtonStyle(
+            Qt.ToolButtonTextBesideIcon
+        )
+        self.action(
+            "View", "Open reference…", "Ctrl+Shift+I", self.reference.choose, bar
+        )
         self.action("View", "Reset camera", "Home", self.reset_camera)
         self.action("View", "Wireframe", "Shift+Z", self.toggle_wire).setCheckable(True)
         self.action(
@@ -320,6 +355,12 @@ class Editor(QMainWindow):
         self.setWindowTitle(("* " if self.dirty() else "") + name + "   —   Gridform")
         self.undo.setEnabled(bool(self.history.done))
         self.redo.setEnabled(bool(self.history.future))
+        chosen = s.chosen()
+        self.group_action.setEnabled(
+            len(chosen) > 1
+            and (not chosen[0].group or any(b.group != chosen[0].group for b in chosen))
+        )
+        self.ungroup_action.setEnabled(any(b.group for b in chosen))
         self.duplicate_action.setEnabled(bool(s.selected))
         self.delete_action.setEnabled(bool(s.selected))
         self.count.setText(
@@ -349,6 +390,8 @@ class Editor(QMainWindow):
         self.history = History(state)
         self.view.history = self.history
         self.path = path
+        self.view.catalog.set_project(path)
+        self.inspector.appearance.watch()
         camera = dict(camera or {})
         show_lengths(self, camera.pop("level", 0), camera.pop("height", 4), step)
         self.view.camera = Camera(**camera)
@@ -419,6 +462,8 @@ class Editor(QMainWindow):
             self.report(error)
             return False
         self.path = path
+        self.view.catalog.set_project(path)
+        self.inspector.appearance.watch()
         self.baseline = self.options()
         self.history.saved = self.history.state.blocks
         self.clear_backup()
@@ -467,7 +512,7 @@ class Editor(QMainWindow):
     def help(self):
         QMessageBox.information(
             self,
-            "Gridform 0.4.1   /   " + t("Controls"),
+            "Gridform 0.6.1   /   " + t("Controls"),
             controls()
-            or "Ctrl+I   Import model. Ctrl+,   Preferences.\nCtrl+Alt+E   Export glTF. Ctrl+Shift+E   Export FBX.\nB   Draw the selected Shape. V / 2 / 3   Vertex, edge, face.\nClick a marker, then drag a colored axis. Ctrl-click vertices to add.\nGeometry   Extrude, inset, bevel, hollow, carve and booleans.\nC   Drag a line across a selected solid in a 2D view to split it.\nSpace / double-click   Maximize or restore a view.\nB   Drag on a grid to create a brush. Height sets hidden thickness.\n1   Drag edges or center crosses to move. White grips resize unrotated boxes.\nDrag empty space to select enclosed boxes. Wheel zooms.\n1   Select. Ctrl-click to toggle more brushes.\nW / E / R   Drag an axis to move, rotate or resize.\nF   Frame selection or scene. Home resets the camera.\nRMB + WASD   Fly. Q / E down / up. Shift boosts speed.\nScroll   Dolly or change fly speed with RMB held.\nMMB   Pan. Escape cancels a drag.\n[ / ]   Change snap step. Rotation snaps to 15°.\nCtrl+D   Duplicate. Delete removes selected brushes.\nCtrl+Z / Ctrl+Y   Undo / redo. Shift+Z   Wireframe.",
+            or "Ctrl+I   Import model. Ctrl+,   Preferences.\nCtrl+Alt+E   Export glTF. Ctrl+Shift+E   Export FBX.\nB   Draw the selected Shape. V / 2 / 3   Vertex, edge, face.\nClick a marker, then drag a colored axis. Ctrl-click vertices to add.\nGeometry   Extrude, inset, bevel, hollow, carve and booleans.\nC   Drag a line across a selected solid in a 2D view to split it.\nSpace / double-click   Maximize or restore a view.\nB   Drag on a grid to create a brush. Height sets hidden thickness.\n1   Drag edges or center crosses to move. White grips resize unrotated boxes.\nDrag empty space to select enclosed boxes. Wheel zooms.\n1   Select. Ctrl-click to toggle more brushes.\nW / E / R   Drag an axis to move, rotate or resize.\nF   Frame selection or scene. Home resets the camera.\nRMB + WASD   Fly. Q / E down / up. Shift boosts speed.\nScroll   Dolly or change fly speed with RMB held.\nMMB   Pan. Escape cancels a drag.\n[ / ]   Change snap step. Rotation snaps to 15°.\nCtrl+G   Group. Ctrl+Shift+G   Ungroup. Alt-click   Select one part.\nCtrl+D   Duplicate. Delete removes selected brushes.\nCtrl+Z / Ctrl+Y   Undo / redo. Shift+Z   Wireframe.",
         )

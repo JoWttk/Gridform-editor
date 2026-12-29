@@ -112,3 +112,38 @@ def ground(eye, direction, height, step):
     if step:
         p[[0, 2]] = np.round(p[[0, 2]] / step) * step
     return p
+
+
+def rotate_selection(state, axis, amount):
+    from dataclasses import replace
+
+    if not amount:
+        return state
+    chosen = state.chosen()
+    if len(chosen) < 2 or not any(b.group for b in chosen):
+
+        def single(b):
+            angles = list(b.rot)
+            angles[axis] += float(amount)
+            return replace(b, rot=tuple(angles))
+
+        return state.map_selected(single)
+    pivot = np.mean([b.pos for b in chosen], axis=0)
+    delta = rotation(tuple(np.eye(3)[axis] * amount))
+
+    def turn(b):
+        m = delta @ rotation(b.rot)
+        horizontal = np.hypot(m[0, 0], m[1, 0])
+        y = np.arctan2(-m[2, 0], horizontal)
+        if horizontal > 1e-9:
+            x = np.arctan2(m[2, 1], m[2, 2])
+            z = np.arctan2(m[1, 0], m[0, 0])
+        else:
+            x = np.arctan2(-m[1, 2], m[1, 1])
+            z = 0
+        pos = pivot + delta @ (b.pos - pivot)
+        return replace(
+            b, pos=tuple(map(float, pos)), rot=tuple(map(float, np.degrees([x, y, z])))
+        )
+
+    return state.map_selected(turn)

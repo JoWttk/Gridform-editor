@@ -9,6 +9,8 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QStyle,
+    QStyleOptionViewItem,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -17,6 +19,7 @@ from PySide6.QtWidgets import (
 
 from gridform.core.scene import COLORS
 
+from .appearance import Appearance
 from .language import t
 from .lengths import LengthField
 from .style import icon
@@ -32,13 +35,70 @@ def number(low=-100000, high=100000):
     return n
 
 
+class BrushTree(QTreeWidget):
+    def __init__(self, editor):
+        super().__init__()
+        self.editor = editor
+        self.handled = False
+
+    def mousePressEvent(self, event):
+        self.handled = False
+        pos = event.position().toPoint()
+        item = self.itemAt(pos)
+        if (
+            item
+            and event.button() == Qt.LeftButton
+            and not event.modifiers() & Qt.ShiftModifier
+        ):
+            rect = self.visualItemRect(item)
+            opt = QStyleOptionViewItem()
+            self.initViewItemOption(opt)
+            opt.rect = rect
+            self.itemDelegate().initStyleOption(opt, self.indexFromItem(item))
+            check = self.style().subElementRect(
+                QStyle.SE_ItemViewItemCheckIndicator, opt, self
+            )
+            if rect.contains(pos) and not check.contains(pos):
+                state = self.editor.history.state
+                key = item.data(0, Qt.UserRole)
+                group = item.data(0, Qt.UserRole + 1)
+                hit = next(
+                    (
+                        b
+                        for b in state.blocks
+                        if b.id == key or (group and b.group == group)
+                    ),
+                    None,
+                )
+                if hit and (hit.group or any(b.group for b in state.chosen())):
+                    self.handled = True
+                    with QSignalBlocker(self):
+                        self.setCurrentItem(item)
+                    self.editor.history.select(
+                        state.clicked(
+                            hit,
+                            alt=not group and bool(event.modifiers() & Qt.AltModifier),
+                            ctrl=bool(event.modifiers() & Qt.ControlModifier),
+                        )
+                    )
+                    self.editor.refresh()
+                    return
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self.handled:
+            self.handled = False
+            return
+        super().mouseReleaseEvent(event)
+
+
 class Hierarchy(QWidget):
     def __init__(self, editor):
         super().__init__()
         self.editor = editor
         layout = QVBoxLayout(self)
         self.search = QLineEdit(placeholderText="Filter brushes…")
-        self.tree = QTreeWidget()
+        self.tree = BrushTree(editor)
         self.tree.setHeaderHidden(True)
         self.tree.setRootIsDecorated(False)
         self.tree.setSelectionMode(QAbstractItemView.ExtendedSelection)
@@ -49,6 +109,8 @@ class Hierarchy(QWidget):
         self.tree.itemChanged.connect(self.visibility)
         self.tree.itemDoubleClicked.connect(lambda *_: editor.frame())
         self.old = None
+        self.groups = {}
+        self.rows = {}
 
     def refresh(self):
         state = self.editor.history.state
@@ -56,24 +118,61 @@ class Hierarchy(QWidget):
             query = self.search.text().casefold()
             if self.old != (state.blocks, query):
                 scroll = self.tree.verticalScrollBar().value()
+                collapsed = {
+                    key for key, row in self.groups.items() if not row.isExpanded()
+                }
+                self.groups = {}
+                self.rows = {}
                 self.tree.clear()
+                labels = {}
+                self.members = {}
                 for b in state.blocks:
-                    if query not in b.name.casefold():
+                    if b.group:
+                        if b.group not in labels:
+                            labels[b.group] = t("Group {n}").format(n=len(labels) + 1)
+                        self.members.setdefault(b.group, set()).add(b.id)
+                self.tree.setRootIsDecorated(bool(labels))
+                for b in state.blocks:
+                    if (
+                        query not in b.name.casefold()
+                        and query not in labels.get(b.group, "").casefold()
+                    ):
                         continue
-                    row = QTreeWidgetItem(self.tree, [b.name])
+                    if b.group and b.group not in self.groups:
+                        root = QTreeWidgetItem(
+                            self.tree,
+                            [
+                                labels[b.group]
+                                + "  ("
+                                + str(len(self.members[b.group]))
+                                + ")"
+                            ],
+                        )
+                        root.setData(0, Qt.UserRole + 1, b.group)
+                        self.groups[b.group] = root
+                    row = QTreeWidgetItem(self.groups.get(b.group, self.tree), [b.name])
                     row.setIcon(0, icon("Block", self.editor.theme_action.isChecked()))
                     row.setData(0, Qt.UserRole, b.id)
                     row.setCheckState(0, Qt.Checked if b.visible else Qt.Unchecked)
+                    self.rows[b.id] = row
+                for key, row in self.groups.items():
+                    row.setExpanded(bool(query) or key not in collapsed)
                 self.tree.verticalScrollBar().setValue(scroll)
                 self.old = (state.blocks, query)
-            for i in range(self.tree.topLevelItemCount()):
-                item = self.tree.topLevelItem(i)
-                item.setSelected(item.data(0, Qt.UserRole) in state.selected)
+            for key, row in self.rows.items():
+                row.setSelected(key in state.selected)
+            for key, row in self.groups.items():
+                row.setSelected(self.members[key] <= state.selected)
 
     def select(self):
-        self.editor.history.select(
-            [row.data(0, Qt.UserRole) for row in self.tree.selectedItems()]
-        )
+        ids = set()
+        for row in self.tree.selectedItems():
+            key = row.data(0, Qt.UserRole)
+            if key:
+                ids.add(key)
+            else:
+                ids.update(self.members.get(row.data(0, Qt.UserRole + 1), ()))
+        self.editor.history.select(self.editor.history.state.expand(ids))
         self.editor.refresh()
 
     def visibility(self, item, column):
@@ -99,6 +198,8 @@ class Inspector(QWidget):
         layout = QVBoxLayout(self)
         self.summary = QLabel()
         self.summary.setWordWrap(True)
+        layout.setSpacing(4)
+        layout.setContentsMargins(6, 5, 6, 5)
         layout.addWidget(self.summary)
         self.name = QLineEdit()
         self.name.setMaxLength(128)
@@ -135,6 +236,8 @@ class Inspector(QWidget):
             btn.clicked.connect(lambda checked=False, c=color: self.apply("color", c))
             palette.addWidget(btn)
             self.swatches[color] = btn
+        self.appearance = Appearance(self)
+        layout.addWidget(self.appearance)
         from .modeling import run
 
         layout.addWidget(QLabel("Geometry"))
@@ -150,6 +253,7 @@ class Inspector(QWidget):
 
     def refresh(self):
         items = self.editor.history.state.chosen()
+        self.appearance.refresh(items)
         single = len(items) == 1
         self.name.setEnabled(single)
         self.summary.setText(

@@ -6,7 +6,7 @@ Python 3.12 is the reference interpreter. main.py owns Qt startup, OpenGL 3.3 co
 
 gridform/core/scene.py defines immutable Block and State values. A selection contains stable IDs. Command stores before and after states with structural sharing of unchanged blocks. History keeps 150 entries, invalidates redo on divergent edits and tracks saved content independently of undo depth. Navigation and selection are transient. A drag derives each preview from the committed state and produces one command on release. Escape drops the preview.
 
-Project version 2 reads version 1 and uses UTF-8 JSON and atomic replacement in the destination directory. Fields are version, unit, blocks, camera, grid and snap. Camera includes eye, yaw, pitch and optional brush level and height. Each brush has id, name, pos, size, rot, color visible, kind, vertices and faces. Mesh coordinates are normalized in local bounds. Empty mesh arrays represent instanced boxes. Faces store polygon loops as vertex indices. Reject incompatible versions before replacing the active scene. Add migrations and fixture tests before changing the schema.
+Project version 4 adds optional group identifiers, reads versions 1 through 3, saves ungrouped scenes in version 3 and uses UTF-8 JSON and atomic replacement in the destination directory. Fields are version, unit, blocks, camera, grid and snap. Camera includes eye, yaw, pitch and optional brush level and height. Each brush has id, name, pos, size, rot, color, group, texture, mapping, tile, tint, visible, kind, vertices and faces. Mesh coordinates are normalized in local bounds. Empty mesh arrays represent instanced boxes. Faces store polygon loops as vertex indices. Reject incompatible versions before replacing the active scene. Add migrations and fixture tests before changing the schema.
 
 ## Coordinates and rendering
 
@@ -31,3 +31,5 @@ The Qt import dialog runs gridform.importers.models under the active interpreter
 
 ## Length preferences
 core/units.py defines display conversion and grid choices. ui/lengths.py adapts numerical controls at the UI boundary. Projects store the physical grid step as a numeric stud value. The preferred display unit belongs to local settings. Switching units blocks control signals and does not issue a history command.
+
+TextureCatalog resolves relative keys, with local project overrides. TextureCache owns OpenGL resources. PolygonBatch groups by image, mapping and tint. Repeated coordinates use local dimensions in studs. The GPU adjusts the horizontal scale to the image aspect ratio. Exporters use base colors.

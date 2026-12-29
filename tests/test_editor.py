@@ -479,3 +479,202 @@ class EditorTests(unittest.TestCase):
             self.assertIn("cm", prompt.call_args.args[2])
             self.assertAlmostEqual(prompt.call_args.args[3], 28)
         self.assertAlmostEqual(sum(self.w.history.state.blocks[0].size) - before, 2)
+
+    def test_materials(self):
+        from PySide6.QtCore import QTimer
+
+        self.draw()
+        a = self.w.inspector.appearance
+
+        def brush():
+            return self.w.history.state.chosen()[0]
+
+        a.channels[0].setValue(17)
+        self.assertEqual(brush().color[1:3], "11")
+        a.hex.selectAll()
+        QTest.keyClicks(a.hex, "#20ab35")
+        a.hex.editingFinished.emit()
+        self.assertEqual(brush().color, "#20ab35")
+
+        def choose():
+            a.gallery.search.setText("Brick")
+            a.gallery.list.setCurrentItem(
+                a.gallery.list.findItems("Gridform/Brick.png", Qt.MatchExactly)[0]
+            )
+            a.gallery.accept()
+
+        QTimer.singleShot(50, choose)
+        a.browse()
+        self.assertEqual(brush().texture, "Gridform/Brick.png")
+        a.mode.activated.emit(1)
+        self.assertEqual(brush().mapping, "stretch")
+        a.tint.click()
+        self.assertTrue(brush().tint)
+        a.remove.click()
+        self.assertFalse(brush().texture)
+        self.w.history.undo()
+        self.assertTrue(brush().texture)
+
+    def test_reference(self):
+        ref = self.w.reference
+        old = self.w.history.state
+        ref.load(Path("textures/Gridform/Brick.png"))
+        self.app.processEvents()
+        self.assertTrue(ref.isVisible())
+        self.assertEqual(len(ref.canvas.scene().items()), 1)
+        ref.setFloating(True)
+        ref.canvas.fit()
+        ref.clear()
+        self.assertFalse(ref.canvas.scene().items())
+        self.assertIs(old, self.w.history.state)
+
+    def test_session(self):
+        from gridform.ui.play import Session, mannequin
+
+        self.draw()
+        old = self.w.history.state
+        eye = self.v.camera.eye.copy()
+        dialog = Session(self.w, mannequin(), 5, 2)
+        dialog.show()
+        self.app.processEvents()
+        view = dialog.screen
+        QTest.keyClick(view, Qt.Key_1)
+        self.assertEqual(view.mode, 0)
+        QTest.keyClick(view, Qt.Key_2)
+        self.assertEqual(view.mode, 1)
+        QTest.keyClick(view, Qt.Key_3)
+        self.assertEqual(view.mode, 2)
+        QTest.keyClick(view, Qt.Key_Tab)
+        self.assertTrue(view.paused)
+        view.resume()
+        QTest.keyPress(view, Qt.Key_W)
+        view.last -= 0.02
+        view.tick()
+        self.assertTrue((view.player.pos != view.player.spawn).any())
+        QTest.keyClick(view, Qt.Key_R)
+        self.assertTrue((view.player.pos == view.player.spawn).all())
+        QTest.keyClick(view, Qt.Key_Escape)
+        self.assertFalse(view.timer.isActive())
+        self.assertIs(self.w.history.state, old)
+        self.assertTrue((eye == self.v.camera.eye).all())
+
+    def grouped_pair(self):
+        from gridform.core.scene import Block, State
+        from gridform.core.spatial import Camera
+
+        a = Block("Left", (0, 0, 0), (2, 2, 2))
+        b = Block("Right", (6, 6, 6), (2, 2, 2))
+        self.w.reset(State().add(a, b), Camera((0, 0, 15), 0, 0).data())
+        self.v.setFocus()
+        self.app.processEvents()
+        QTest.keyClick(self.v, Qt.Key_G, Qt.ControlModifier)
+        pair = self.w.history.state.blocks
+        self.assertTrue(pair[0].group)
+        self.assertEqual(pair[0].group, pair[1].group)
+        return pair
+
+    def test_group_shortcuts_and_views(self):
+        a, b = self.grouped_pair()
+        for view in self.w.workspace.views:
+            self.w.history.select([])
+            self.w.refresh()
+            point = (
+                view.rect().center()
+                if view == self.v
+                else QPoint(*map(round, view.points(a).mean(0)))
+            )
+            for modifier, ids in [
+                (Qt.NoModifier, {a.id, b.id}),
+                (Qt.AltModifier, {a.id}),
+                (Qt.NoModifier, {a.id, b.id}),
+                (Qt.ControlModifier, set()),
+            ]:
+                QTest.mouseClick(view, Qt.LeftButton, modifier, point)
+                self.assertEqual(self.w.history.state.selected, ids, (view, modifier))
+        QTest.mouseClick(self.v, Qt.LeftButton, pos=self.v.rect().center())
+        QTest.keyClick(self.v, Qt.Key_G, Qt.ControlModifier | Qt.ShiftModifier)
+        self.assertFalse(any(b.group for b in self.w.history.state.blocks))
+        self.w.travel(False)
+        self.assertEqual(self.w.history.state.blocks, (a, b))
+        self.w.travel(True)
+        self.assertFalse(any(b.group for b in self.w.history.state.blocks))
+
+    def test_group_tree(self):
+        a, b = self.grouped_pair()
+        tree = self.w.hierarchy.tree
+        self.app.processEvents()
+        root = tree.topLevelItem(0)
+        self.assertEqual(root.childCount(), 2)
+        for item, mods, ids in [
+            (root.child(1), Qt.AltModifier, {b.id}),
+            (root.child(1), Qt.NoModifier, {a.id, b.id}),
+            (root, Qt.ControlModifier, set()),
+            (root, Qt.NoModifier, {a.id, b.id}),
+        ]:
+            QTest.mouseClick(
+                tree.viewport(), Qt.LeftButton, mods, tree.visualItemRect(item).center()
+            )
+            self.assertEqual(self.w.history.state.selected, ids)
+        self.w.hierarchy.search.setText("Left")
+        row = tree.topLevelItem(0).child(0)
+        QTest.mouseClick(
+            tree.viewport(),
+            Qt.LeftButton,
+            Qt.AltModifier,
+            tree.visualItemRect(row).center(),
+        )
+        self.assertEqual(self.w.history.state.selected, {a.id})
+
+    def test_group_duplicate_and_file(self):
+        from gridform.core.scene import load
+
+        a, b = self.grouped_pair()
+        self.w.duplicate()
+        state = self.w.history.state
+        c, d = state.chosen()
+        self.assertNotEqual(a.group, c.group)
+        self.assertEqual(state.clicked(c), {c.id, d.id})
+        self.assertEqual(state.clicked(a), {a.id, b.id})
+        path = Path(self.tmp.name) / "groups.gridform"
+        self.w.persist(path)
+        self.assertEqual(load(path)[0].blocks, state.blocks)
+        self.w.history.select([a.id])
+        self.w.duplicate()
+        self.assertFalse(self.w.history.state.chosen()[0].group)
+        self.w.history.select([b.id])
+        self.w.commit("Delete", self.w.history.state.remove())
+        self.assertFalse(self.w.history.state.blocks[0].group)
+
+    def test_group_area_and_transform(self):
+        import numpy as np
+
+        from gridform.core.polygons import world
+        from gridform.core.spatial import rotate_selection, rotation
+
+        a, b = self.grouped_pair()
+        state = self.w.history.state
+        turned = rotate_selection(state, 1, 90)
+        pivot = np.mean([a.pos, b.pos], axis=0)
+        for old, new in zip(state.blocks, turned.blocks):
+            np.testing.assert_allclose(
+                world(new),
+                (world(old) - pivot) @ rotation((0, 90, 0)).T + pivot,
+                atol=1e-8,
+            )
+        plan = self.w.workspace.plans[0]
+        points = plan.points(a)
+        start = QPoint(*map(int, points.min(0) - 10))
+        end = QPoint(*map(int, points.max(0) + 10))
+        for mod, expected in [(Qt.AltModifier, {a.id}), (Qt.NoModifier, {a.id, b.id})]:
+            QTest.mousePress(plan, Qt.LeftButton, mod, start)
+            QTest.mouseMove(plan, end)
+            QTest.mouseRelease(plan, Qt.LeftButton, mod, end)
+            self.assertEqual(self.w.history.state.selected, expected)
+        pos = QPoint(*map(round, points.mean(0)))
+        QTest.mousePress(plan, Qt.LeftButton, Qt.AltModifier, pos)
+        QTest.mouseMove(plan, pos + QPoint(35, 0))
+        QTest.mouseRelease(plan, Qt.LeftButton, Qt.AltModifier, pos + QPoint(35, 0))
+        left, right = self.w.history.state.blocks
+        self.assertEqual(b, right)
+        self.assertNotEqual(a.pos, left.pos)
+        self.assertEqual(left.group, right.group)

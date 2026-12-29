@@ -3,6 +3,7 @@ import math
 import os
 import re
 import tempfile
+from collections import Counter
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from uuid import uuid4
@@ -49,7 +50,30 @@ class Block:
     vertices: tuple[Vec, ...] = ()
     faces: tuple[tuple[int, ...], ...] = ()
 
+    texture: str = ""
+    mapping: str = "repeat"
+    tile: float = 4.0
+    tint: bool = False
+    group: str = ""
+
     def __post_init__(self):
+        if not isinstance(self.group, str) or len(self.group) > 128:
+            raise ValueError("Invalid group")
+        if not isinstance(self.texture, str) or (
+            self.texture
+            and (
+                any(part in ("", ".", "..") for part in self.texture.split("/"))
+                or any(c in self.texture for c in ("\\", ":", "\0"))
+            )
+        ):
+            raise ValueError("Invalid texture key")
+        if (
+            self.mapping not in ("repeat", "stretch")
+            or type(self.tile) not in (float, int)
+            or not 0.001 <= self.tile <= 100000
+            or type(self.tint) != bool
+        ):
+            raise ValueError("Invalid texture settings")
         if not isinstance(self.kind, str) or bool(self.vertices) != bool(self.faces):
             raise ValueError("Incomplete mesh")
         if not self.vertices:
@@ -103,14 +127,60 @@ class State:
     def add(self, *items):
         return State(self.blocks + items, frozenset(b.id for b in items))
 
+    def expand(self, ids):
+        ids = frozenset(ids)
+        groups = {b.group for b in self.blocks if b.group and b.id in ids}
+        return (
+            ids | frozenset(b.id for b in self.blocks if b.group in groups)
+            if groups
+            else ids
+        )
+
+    def clicked(self, hit, *, alt=False, ctrl=False):
+        ids = frozenset([hit.id]) if hit else frozenset()
+        if not alt and hit and hit.group:
+            ids = self.expand(ids)
+        if not ctrl:
+            return ids
+        return self.selected - ids if ids <= self.selected else self.selected | ids
+
+    def group_selection(self):
+        if len(self.selected) < 2:
+            return self
+        key = uid()
+        return self.map_selected(lambda b: replace(b, group=key)).clean_groups()
+
+    def ungroup_selection(self):
+        groups = {b.group for b in self.chosen() if b.group}
+        return replace(
+            self,
+            blocks=tuple(
+                replace(b, group="") if b.group in groups else b for b in self.blocks
+            ),
+        )
+
+    def clean_groups(self):
+        counts = Counter(b.group for b in self.blocks if b.group)
+        if 1 not in counts.values():
+            return self
+        return replace(
+            self,
+            blocks=tuple(
+                replace(b, group="") if counts[b.group] == 1 else b for b in self.blocks
+            ),
+        )
+
     def duplicate(self, step: float):
+        counts = Counter(b.group for b in self.chosen() if b.group)
+        copies = {key: uid() for key, n in counts.items() if n > 1}
         return self.add(
             *(
                 replace(
                     b,
                     id=uid(),
+                    group=copies.get(b.group, ""),
                     name=b.name[:122] + " copy",
-                    pos=(b.pos[0] + step, b.pos[1], b.pos[2] + step),
+                    pos=(b.pos[0], b.pos[1], b.pos[2]),
                 )
                 for b in self.chosen()
             )
@@ -138,6 +208,7 @@ class History:
         self.state = replace(self.state, selected=frozenset(ids))
 
     def commit(self, label: str, state: State):
+        state = state.clean_groups()
         if self.state.blocks == state.blocks:
             return
         self.done.append(Command(label, self.state, state))
@@ -158,13 +229,16 @@ class History:
 
 def save(path: Path, state: State, camera: dict, step: float, snap: bool):
     data = dict(
-        version=2,
+        version=4 if any(b.group for b in state.blocks) else 3,
         unit="stud",
         camera=camera,
         grid=step,
         snap=snap,
         blocks=[asdict(b) for b in state.blocks],
     )
+    if data["version"] == 3:
+        for item in data["blocks"]:
+            item.pop("group")
     f = tempfile.NamedTemporaryFile(
         dir=path.parent, delete=False, mode="w", encoding="utf8"
     )
@@ -179,7 +253,7 @@ def save(path: Path, state: State, camera: dict, step: float, snap: bool):
 def load(path: Path):
     d = json.loads(path.read_text(encoding="utf8"))
     if (
-        d["version"] not in (1, 2)
+        d["version"] not in (1, 2, 3, 4)
         or d["unit"] != "stud"
         or type(d["grid"]) not in (int, float)
         or not 0.01 <= d["grid"] <= 256
@@ -204,4 +278,4 @@ def load(path: Path):
     triple(c["eye"], -1e7, 1e7)
     if not math.isfinite(c["yaw"]) or not -89 <= c["pitch"] <= 89:
         raise ValueError("Invalid camera")
-    return State(items), c, d["grid"], d["snap"]
+    return State(items).clean_groups(), c, d["grid"], d["snap"]

@@ -1,4 +1,4 @@
-# Gridform 0.4.1
+# Gridform 0.6.1
 
 Editor desktop de blocos em 3D para planejar mapas FPS em studs. A interface pode ser usada em português, espanhol ou inglês.
 
@@ -10,6 +10,49 @@ Editor desktop de blocos em 3D para planejar mapas FPS em studs. A interface pod
 4. Use File > Open e escolha examples/Foundry.gridform. Use Save As para trabalhar numa cópia.
 
 A placa de vídeo precisa de um driver com OpenGL 3.3. O pacote contém PySide6 Essentials e Shiboken 6.8.3, NumPy 2.2.6, Manifold3D 4.0.0, assimp_py 1.2.0, ModernGL 5.12.0 e glcontext 3.3.0 para CPython 3.13 ou 3.12 x64 no Windows. A instalação dos pacotes funciona offline. Blender, Roblox Studio, compiladores e PyInstaller são dispensáveis nesta fase.
+
+## Grupos de peças
+
+No modo Selecionar (1), use Ctrl+clique para selecionar duas ou mais peças. Pressione **Ctrl+G** ou use **Objeto > Agrupar**. Clique em qualquer peça para selecionar o grupo inteiro, inclusive as peças ocultas. Os grupos aparecem na hierarquia e podem ser recolhidos pela seta.
+
+- **Alt+clique** seleciona só a peça apontada e mantém o grupo. Um clique normal nela volta a selecionar o conjunto.
+- **Ctrl+Alt+clique** adiciona ou remove uma peça da seleção atual.
+- **Ctrl+Shift+G** desfaz o grupo da seleção. **Ctrl+Z** desfaz a última edição.
+- **Ctrl+D** duplica o grupo de forma independente. Duplicar uma peça isolada cria uma cópia avulsa.
+- A rotação do conjunto usa um pivô comum. Não há grupos aninhados. Agrupar conjuntos cria um único grupo com as peças selecionadas.
+
+Mapas com grupos usam o formato 4 e precisam da versão 0.6.1 ou posterior. Mapas sem grupos continuam no formato 3. O agrupamento é uma ferramenta do editor e preserva as malhas individuais na exportação.
+
+## Testar o mapa
+
+1. Selecione um piso para nascer sobre ele ou limpe a seleção e aponte o centro da câmera 3D para o chão. Clique em **Play / Jogar** ou aperte **F5**.
+2. Escolha o manequim de seis partes **Roblox · R6** ou **Rig personalizada**. Para a personalizada, abra um OBJ, FBX, glTF, GLB, PLY, STL ou DAE. Ajuste a altura em studs, o eixo vertical e a rotação se necessário.
+3. Escolha **Primeira pessoa**, **Terceira pessoa** ou **Câmera livre**. Na livre, segure o botão direito para orbitar o personagem e gire a roda para aproximar ou afastar. Nos outros dois modos o mouse gira a câmera diretamente.
+
+| Tecla | Função |
+|---|---|
+| WASD / Espaço | Andar / pular |
+| 1 / 2 / 3 | Primeira pessoa / terceira pessoa / livre |
+| R | Voltar ao início |
+| Tab | Pausar e liberar o cursor ou continuar |
+| Esc | Fechar o teste e voltar ao editor |
+
+Esta simulação local usa uma rig estática, altura padrão de 5 studs e colisão simplificada do corpo com superfícies visíveis. Braços, acessórios e a silhueta da rig personalizada podem atravessar objetos. Confira dimensões e física finais no Roblox Studio. Em uma cena vazia a grade funciona como chão. O personagem e a câmera do teste são temporários.
+
+## Imagem de referência
+
+Use **Exibir > Abrir referência…** (Ctrl+Shift+I). Arraste o título do painel para deixá-lo flutuante ou encaixar na lateral. A roda ajusta o zoom, o botão esquerdo arrasta a imagem e dois cliques ajustam ao painel. Se fechar, reabra em **Janela > Imagem de referência**. A referência fica disponível durante a sessão e não entra no mapa nem nas exportações.
+
+## Cores e texturas
+
+Abra **examples/Surfaces.gridform** para testar. Selecione um ou mais objetos e use o inspetor. Dá para digitar RGB de 0 a 255, colar um código HEX ou abrir o seletor de cor.
+
+1. Clique em **Adicionar textura…** abaixo da cor. Escolha uma miniatura e clique em Aplicar ou dê dois cliques. Use × para retirar a imagem.
+2. **Adicionar imagens…** copia os arquivos para a pasta **textures** junto do run.bat. Também dá para colocar PNG, JPG, BMP e outros formatos aceitos pelo Qt nessa pasta e nas subpastas. A galeria acompanha mudanças. Use Atualizar se precisar.
+3. **Repetir** mantém a proporção. A altura padrão é 4 studs. Reduza o valor para repetir mais vezes ou aumente para ampliar a estampa. Prefira imagens com bordas que se encaixam. **Esticar** ajusta uma cópia aos limites do objeto em cada projeção. Em superfícies inclinadas ou curvas, o editor combina projeções locais e pode suavizar detalhes.
+4. **Tingir com RGB** multiplica as cores da imagem pela cor do objeto. Áreas transparentes mostram a cor de fundo. A textura vale para o objeto inteiro e aparece na câmera 3D. As exportações mantêm a geometria e as cores base, sem levar as imagens.
+
+O mapa guarda caminhos relativos. Ao compartilhar, leve também as imagens em uma pasta textures junto do arquivo .gridform, mantendo as subpastas. Essa pasta tem prioridade sobre a biblioteca do editor. Se uma imagem faltar, a cor continua visível. O editor abre os mapas das versões anteriores. Salve uma cópia se precisar voltar a usar o editor antigo.
 
 ## Idioma e preferências
 

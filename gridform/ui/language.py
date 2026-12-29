@@ -59,6 +59,9 @@ Feet|Pés|Pies
 Inches|Polegadas|Pulgadas
 Hammer Units (16 HU = 1 ft)|Unidades Hammer (16 HU = 1 pé)|Unidades Hammer (16 HU = 1 pie)
 Changing units keeps the map and export scale unchanged.|Trocar a unidade mantém o tamanho do mapa e a escala de exportação.|Cambiar la unidad conserva el tamaño del mapa y la escala de exportación.
+Group|Agrupar|Agrupar
+Ungroup|Desagrupar|Desagrupar
+Group {n}|Grupo {n}|Grupo {n}
 Duplicate|Duplicar|Duplicar
 Delete|Excluir|Eliminar
 Focus|Enquadrar|Encuadrar
@@ -102,6 +105,46 @@ Position|Posição|Posición
 Rotation °|Rotação °|Rotación °
 Size|Tamanho|Tamaño
 Brush color|Cor do objeto|Color del objeto
+Choose color…|Escolher cor…|Elegir color…
+Add texture…|Adicionar textura…|Añadir textura…
+Mixed textures|Texturas diferentes|Texturas distintas
+Missing|Ausente|No disponible
+Play|Jogar|Jugar
+Playtest|Teste do mapa|Prueba del mapa
+Choose a rig|Escolha uma rig|Elige un rig
+Custom rig…|Rig personalizada…|Rig personalizado…
+Choose a camera|Escolha a câmera|Elige la cámara
+First person|Primeira pessoa|Primera persona
+Third person|Terceira pessoa|Tercera persona
+Free camera|Câmera livre|Cámara libre
+Select a floor before Play to start on it. Otherwise aim the editor camera at the spawn point.|Selecione o chão antes de jogar para começar sobre ele. Sem seleção, aponte a câmera do editor para onde quer nascer.|Selecciona el suelo antes de jugar para empezar encima. Sin selección, apunta la cámara del editor al punto inicial.
+Free camera follows the character. Hold the right mouse button to orbit and scroll to zoom.|A câmera livre acompanha o personagem. Segure o botão direito para girar e use a roda do mouse para ajustar o zoom.|La cámara libre sigue al personaje. Mantén el botón derecho para girar y usa la rueda para ajustar el zoom.
+WASD · Space to jump · 1/2/3 camera · Tab cursor|WASD · Espaço pula · 1/2/3 câmera · Tab cursor|WASD · Espacio salta · 1/2/3 cámara · Tab cursor
+Respawn · R|Renascer · R|Reaparecer · R
+Stop · Esc|Parar · Esc|Detener · Esc
+Click to resume|Clique para continuar|Haz clic para continuar
+Check model height and axes.|Confira a altura e os eixos do modelo.|Revisa la altura y los ejes del modelo.
+Reference image|Imagem de referência|Imagen de referencia
+Open reference…|Abrir referência…|Abrir referencia…
+Fit|Ajustar|Ajustar
+Clear|Limpar|Borrar
+Textures|Texturas|Texturas
+Texture|Textura|Textura
+Tile|Repetição|Repetición
+Tint|Tingimento|Tinte
+Mapping|Mapeamento|Mapeado
+Tile height|Altura da repetição|Altura de repetición
+Tint with RGB|Tingir com RGB|Teñir con RGB
+Repeat|Repetir|Repetir
+Stretch|Esticar|Estirar
+Remove texture|Remover textura|Quitar textura
+Search textures…|Buscar texturas…|Buscar texturas…
+Add images…|Adicionar imagens…|Añadir imágenes…
+Images|Imagens|Imágenes
+Refresh|Atualizar|Actualizar
+Apply|Aplicar|Aplicar
+Unreadable image|Imagem ilegível|Imagen ilegible
+Choose a texture or add images to the textures folder.|Escolha uma textura ou adicione imagens à pasta textures.|Elige una textura o añade imágenes a la carpeta textures.
 Extrude|Extrudar|Extruir
 Inset|Inserir face|Insertar cara
 Bevel|Chanfrar|Biselar
@@ -245,6 +288,7 @@ def apply_language(editor, code):
         for i, shape in enumerate(SHAPES):
             editor.shape.setItemText(i, t(shape))
     editor.segments.setToolTip(t("Sides for round shapes, steps for stairs"))
+    editor.hierarchy.old = None
     editor.hierarchy.search.setPlaceholderText(t("Filter brushes…"))
     editor.refresh()
 
@@ -305,6 +349,7 @@ F   Enquadrar seleção. Home restaura a câmera.
 Botão direito + WASD   Voar. Q/E desce/sobe. Shift acelera.
 Roda   Zoom. Botão do meio desloca a vista. Esc cancela.
 [ / ]   Alterar grade. A rotação usa passos de 15°.
+Ctrl+G   Agrupar. Ctrl+Shift+G   Desagrupar. Alt+clique   Selecionar uma peça.
 Ctrl+D   Duplicar. Delete exclui. Ctrl+Z / Ctrl+Y   Desfazer/refazer.
 Shift+Z   Alternar aramado.""",
         "es": """Ctrl+I   Importar modelo. Ctrl+,   Preferencias.
@@ -319,6 +364,7 @@ F   Encuadrar selección. Home restablece la cámara.
 Botón derecho + WASD   Volar. Q/E baja/sube. Shift acelera.
 Rueda   Zoom. Botón central desplaza la vista. Esc cancela.
 [ / ]   Cambiar cuadrícula. La rotación usa pasos de 15°.
+Ctrl+G   Agrupar. Ctrl+Shift+G   Desagrupar. Alt+clic   Seleccionar una pieza.
 Ctrl+D   Duplicar. Delete elimina. Ctrl+Z / Ctrl+Y   Deshacer/rehacer.
 Shift+Z   Alternar vista alámbrica.""",
     }.get(_language)

@@ -10,7 +10,8 @@ from PySide6.QtOpenGLWidgets import QOpenGLWidget
 
 from gridform.core.polygons import drawn
 from gridform.core.scene import State
-from gridform.core.spatial import Camera, ground, pick
+from gridform.core.spatial import Camera, ground, pick, rotate_selection
+from gridform.core.textures import TextureCatalog
 from gridform.core.units import UNITS
 from gridform.rendering.renderer import Renderer
 
@@ -39,6 +40,7 @@ class Viewport(QOpenGLWidget):
 
     def __init__(self, history):
         super().__init__()
+        self.catalog = TextureCatalog()
         self.history = history
         self.parts = Components(self)
         self.camera = Camera()
@@ -70,7 +72,7 @@ class Viewport(QOpenGLWidget):
     def initializeGL(self):
         try:
             self.ctx = moderngl.create_context(require=330)
-            self.renderer = Renderer(self.ctx)
+            self.renderer = Renderer(self.ctx, self.catalog)
             self.context().aboutToBeDestroyed.connect(self.cleanup)
         except Exception as error:
             logging.exception("OpenGL initialization failed")
@@ -213,7 +215,8 @@ class Viewport(QOpenGLWidget):
                 self.drag = ("Block", start)
                 self.pending = self.parts.create()
             return
-        for i, o, d, units in self.handles():
+        alt = bool(e.modifiers() & Qt.AltModifier)
+        for i, o, d, units in [] if alt and self.mode not in MODES else self.handles():
             v = xy - o
             if 5 < v @ d < 83 and abs(v @ np.array([-d[1], d[0]])) < 9:
                 self.drag = (self.mode, xy, i, d, units)
@@ -222,10 +225,11 @@ class Viewport(QOpenGLWidget):
             self.parts.click3d(xy, bool(e.modifiers() & Qt.ControlModifier))
             return
         hit = pick(self.state.blocks, self.camera.eye, self.ray(xy))
-        ids = {hit.id} if hit else set()
-        if e.modifiers() & Qt.ControlModifier:
-            ids = self.state.selected ^ ids
-        self.history.select(ids)
+        self.history.select(
+            self.state.clicked(
+                hit, alt=alt, ctrl=bool(e.modifiers() & Qt.ControlModifier)
+            )
+        )
         self.changed.emit()
 
     def mouseMoveEvent(self, e):
@@ -281,7 +285,9 @@ class Viewport(QOpenGLWidget):
             amount = round(amount / step) * step
         if mode in MODES:
             return self.parts.move(state, np.eye(3)[i] * amount)
-        attr = {"Move": "pos", "Scale": "size", "Rotate": "rot"}[mode]
+        if mode == "Rotate":
+            return rotate_selection(state, i, amount)
+        attr = {"Move": "pos", "Scale": "size"}[mode]
 
         def edit(b):
             value = list(getattr(b, attr))

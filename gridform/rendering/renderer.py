@@ -5,6 +5,7 @@ import numpy as np
 
 from gridform.core.scene import State
 from gridform.core.spatial import Camera, rotation
+from gridform.core.textures import TextureCatalog
 
 from .polygon_batch import PolygonBatch
 
@@ -97,7 +98,7 @@ def instance(b, selected):
 
 
 class Renderer:
-    def __init__(self, ctx: gl.Context):
+    def __init__(self, ctx: gl.Context, catalog=None):
         self.ctx = ctx
         self.grid = ctx.program(vertex_shader=SCREEN, fragment_shader=GRID)
         self.box = ctx.program(vertex_shader=VERTEX, fragment_shader=FRAGMENT)
@@ -112,7 +113,7 @@ class Renderer:
             ],
         )
         self.last = None
-        self.polygons = PolygonBatch(ctx)
+        self.polygons = PolygonBatch(ctx, catalog or TextureCatalog())
 
     def draw(
         self,
@@ -122,6 +123,8 @@ class Renderer:
         step: float,
         level: float,
         wire=False,
+        overlay=False,
+        show_grid=True,
     ):
         ctx = self.ctx
         target.use()
@@ -129,21 +132,23 @@ class Renderer:
         ctx.viewport = (0, 0, w, h)
         ctx.enable_only(0)
         ctx.depth_func = "<="
-        target.clear(0.115, 0.133, 0.16, 1.0)
+        if not overlay:
+            target.clear(0.115, 0.133, 0.16, 1.0)
         vp = camera.matrix(w, h)
         self.grid["inverseVP"].write(np.linalg.inv(vp).T.astype("f4").tobytes())
         self.grid["vp"].write(vp.T.astype("f4").tobytes())
         self.grid["eye"].value = tuple(camera.eye)
         self.grid["spacing"].value = step
         self.grid["level"].value = level
-        self.quad.render(vertices=3)
+        if not overlay and show_grid:
+            self.quad.render(vertices=3)
         ctx.enable(gl.DEPTH_TEST)
         if state is not self.last:
             self.polygons.update(state)
             rows = [
                 instance(b, b.id in state.selected)
                 for b in state.blocks
-                if b.visible and not b.vertices
+                if b.visible and not b.vertices and not b.texture
             ]
             self.count = len(rows)
             if rows:

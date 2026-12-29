@@ -3,6 +3,8 @@ from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
 PATHS = {
+    "Play": "M6 3L21 12L6 21Z M9 8L16 12L9 16Z",
+    "Open reference…": "M2 4H22V20H2ZM3 17L9 10L14 16L17 13L21 18M17 8A1 1 0 1 1 15 8A1 1 0 1 1 17 8",
     "Vertex": "M5 5H19V19H5ZM3 3H7V7H3ZM17 17H21V21H17ZM3 17H7V21H3ZM17 3H21V7H17Z",
     "Edge": "M4 6L11 2L20 6V18L12 22L4 18ZM4 6L12 10L20 6M11 10V21M13 10V21",
     "Face": "M3 7L12 2L21 7V17L12 22L3 17ZM3 7L12 12L21 7M12 12V22M4 10L11 14M4 13L11 17M4 16L11 20",
@@ -33,6 +35,7 @@ def icon(name, classic=False):
             "Select": "#ff7676",
             "Move": "#65c7ff",
             "Rotate": "#8cdd89",
+            "Play": "#8cdd89",
             "Scale": "#ffbc68",
             "Block": "#e6ae71",
             "Delete": "#ff9898",

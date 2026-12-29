@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.6.1 — Selection groups
+
+- Group and ungroup from Object, with Ctrl+G and Ctrl+Shift+G. Alt-click isolates a member.
+- Collapsible groups in the hierarchy, shared rotation pivot and independent duplicates.
+- Version 4 stores group identifiers. Ungrouped maps still save as version 3.
+
+## 0.6.0 — Playtest and reference panel
+
+- F5 starts a separate session with a six-part mannequin or imported static model, movement, jump, respawn and three camera modes.
+- Dockable reference viewer with local image loading, zoom, pan and fit.
+- No scene format or dependency changes.
+
+## 0.5.0 — RGB and textures
+
+- RGB, HEX and color picker with multiple selection and undo.
+- Searchable local textures, live updates, repeat height, stretch and tint. Four original samples and a Surfaces project.
+- Project format 3. Base colors remain independent of the local preview images.
+
 ## 0.4.1 — Length preferences
 
 - Persistent units for metric, imperial, Roblox and Hammer editing. All geometry and export coordinates remain in studs.
