@@ -27,8 +27,10 @@ from .lengths import LengthField, apply_unit, show_lengths
 from .ortho import Workspace
 from .panels import Hierarchy, Inspector
 from .reference import Reference
+from .speed import load_speed
 from .style import CLASSIC, PATHS, STYLE, icon
 from .viewport import Viewport
+from .viewportAppearence import load as load_viewport_appearance
 
 
 class Editor(QMainWindow):
@@ -43,6 +45,7 @@ class Editor(QMainWindow):
         self.setWindowIcon(icon("Block"))
         self.resize(1280, 800)
         self.view = Viewport(self.history)
+        self.view.speed = load_speed(self.settings)
         self.workspace = Workspace(self)
         self.setCentralWidget(self.workspace)
         self.view.changed.connect(self.refresh)
@@ -100,6 +103,8 @@ class Editor(QMainWindow):
         if self.settings.contains("quad_layout"):
             self.restoreState(self.settings.value("quad_layout"))
             self.restoreGeometry(self.settings.value("geometry"))
+        self.tools_toolbar.show()
+        self.workspace.set_appearance(load_viewport_appearance(self.settings))
         self.autosave = QTimer(self)
         self.autosave.timeout.connect(self.backup)
         self.autosave.start(60000)
@@ -145,6 +150,7 @@ class Editor(QMainWindow):
         tools.setObjectName("Tools")
         tools.setMovable(False)
         tools.setIconSize(QSize(24, 24))
+        self.tools_toolbar = tools
         self.addToolBar(Qt.LeftToolBarArea, tools)
         self.action("File", "New", "Ctrl+N", self.new, bar)
         self.action("File", "Open", "Ctrl+O", self.open_file, bar)

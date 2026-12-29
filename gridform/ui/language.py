@@ -17,6 +17,9 @@ from gridform.core.polygons import SHAPES
 from gridform.core.units import UNITS
 
 from .lengths import apply_unit
+from .speed import SpeedSelector
+from .viewportAppearence import apply as apply_viewport_appearance
+from .viewportAppearence import selector as viewport_appearance_selector
 
 LANGUAGES = {"en": "English", "pt_BR": "Português (Brasil)", "es": "Español"}
 TEXT = """Model processing failed.|Falha ao processar o modelo.|Error al procesar el modelo.
@@ -51,6 +54,9 @@ Preferences…|Preferências…|Preferencias…
 Preferences|Preferências|Preferencias
 Language|Idioma|Idioma
 Length unit|Unidade de comprimento|Unidad de longitud
+Viewport appearance|Aparência do viewport|Apariencia de la vista
+4 windows|4 janelas|4 ventanas
+3D Window|Janela 3D|Ventana 3D
 Roblox Studs|Studs do Roblox|Studs de Roblox
 Meters|Metros|Metros
 Centimeters|Centímetros|Centímetros
@@ -308,6 +314,10 @@ def preferences(editor):
         lengths.addItem(f"{t(unit.name)} · {symbol}", symbol)
     lengths.setCurrentIndex(lengths.findData(editor.view.unit.symbol))
     form.addRow(t("Length unit"), lengths)
+    appearance = viewport_appearance_selector(editor.settings, t)
+    form.addRow(t("Viewport appearance"), appearance)
+    speed = SpeedSelector(editor.view)
+    form.addRow(t("Fly speed"), speed.input)
     hint = QLabel()
 
     def explain():
@@ -325,7 +335,7 @@ def preferences(editor):
     note = QLabel(t("Changing units keeps the map and export scale unchanged."))
     note.setWordWrap(True)
     form.addRow(note)
-    dlg.resize(408, 190)
+    dlg.resize(408, 230)
     buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
     buttons.accepted.connect(dlg.accept)
     buttons.rejected.connect(dlg.reject)
@@ -333,6 +343,8 @@ def preferences(editor):
     if dlg.exec():
         apply_unit(editor, lengths.currentData())
         apply_language(editor, choice.currentData())
+        apply_viewport_appearance(editor, appearance.currentData())
+        speed.apply(editor.settings)
 
 
 def controls():

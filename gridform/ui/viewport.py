@@ -55,7 +55,7 @@ class Viewport(QOpenGLWidget):
         self.drag = None
         self.nav = None
         self.keys = set()
-        self.speed = 16
+        self.speed = 32-16
         self.renderer = None
         self.failure = ""
         self.setMouseTracking(True)
@@ -335,7 +335,7 @@ class Viewport(QOpenGLWidget):
                 / np.linalg.norm(v)
                 * dt
                 * self.speed
-                * (3 if Qt.Key_Shift in self.keys else 1)
+                * (0.333 if Qt.Key_Shift in self.keys else 1)
             )
             self.update()
 

@@ -17,8 +17,11 @@
 
 - [x] Selection groups and direct member selection.
 - [x] Length preferences and grid steps in seven units.
+- [x] Persistent numeric preference for viewport fly speed.
 
 - [x] Share one scene across top, front, side and perspective cameras. Add viewport maximize, orthographic drawing and marquee selection.
+- [x] Choose between the four-view workspace and the perspective-only viewport in Preferences.
+- [x] Keep transform tools visible when restoring the four-view workspace layout.
 - [x] Add nine shapes, shared polygon projections, component editing, auto-weld, clip, CSG, convex hollow and bevel, inset and extrusion.
 - [ ] Extend mesh validation to self-intersections, improve non-planar face editing, support concave bevels, subdivide, alignment, array and mirror.
 - [ ] Add editable stairs, arches and remaining architectural generators, measurement, surface/vertex snapping, folders, locks, layers and clipboard.

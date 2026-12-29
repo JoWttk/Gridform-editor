@@ -430,3 +430,16 @@ class Workspace(QSplitter):
             for s, sizes in zip([self, *self.rows], self.sizes_before):
                 s.setSizes(sizes)
         active.setFocus()
+
+    def set_appearance(self, appearance):
+        if appearance == "four":
+            if self.single:
+                self.toggle()
+            return
+        if appearance != "3d":
+            raise ValueError(f"Unknown viewport appearance: {appearance}")
+        if self.single and not self.views[0].hasFocus():
+            self.toggle()
+        if not self.single:
+            self.views[0].setFocus()
+            self.toggle()

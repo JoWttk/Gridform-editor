@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Keep the transform toolbar visible when restoring a saved window layout.
+- Set and persist viewport fly speed from Preferences.
+- Choose four-view or perspective-only viewport appearance in Preferences.
+
 ## 0.6.1 — Selection groups
 
 - Group and ungroup from Object, with Ctrl+G and Ctrl+Shift+G. Alt-click isolates a member.

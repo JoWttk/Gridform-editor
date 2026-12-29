@@ -100,6 +100,25 @@ class EditorTests(unittest.TestCase):
         self.w.hierarchy.search.setText("zzzzz")
         self.assertEqual(self.w.hierarchy.tree.topLevelItemCount(), 0)
 
+    def test_transform_toolbar_visible_after_layout_restore(self):
+        self.w.tools_toolbar.hide()
+        self.w.settings.setValue("quad_layout", self.w.saveState())
+        self.w.settings.setValue("geometry", self.w.saveGeometry())
+        self.w.settings.sync()
+        self.w.close()
+
+        self.w = Editor(Path(self.tmp.name))
+        self.w.show()
+        self.app.processEvents()
+
+        self.assertTrue(self.w.tools_toolbar.isVisible())
+        self.assertTrue(
+            self.w.tools_toolbar.widgetForAction(self.w.modes["Rotate"]).isVisible()
+        )
+        self.assertTrue(
+            self.w.tools_toolbar.widgetForAction(self.w.modes["Scale"]).isVisible()
+        )
+
     def test_navigation(self):
         self.draw()
         old = self.v.camera.eye.copy()
@@ -389,6 +408,68 @@ class EditorTests(unittest.TestCase):
         apply_language(self.w, "en")
         self.assertEqual(self.w.shape.currentText(), "Cylinder")
         self.assertEqual(self.w.menus["File"].title(), "File")
+
+    def test_viewport_speed_preference_and_persistence(self):
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QDoubleSpinBox
+
+        def set_speed():
+            dialog = QApplication.activeModalWidget()
+            dialog.findChild(QDoubleSpinBox, "viewportSpeed").setValue(42.5)
+            dialog.accept()
+
+        QTimer.singleShot(40, set_speed)
+        self.w.menus["Edit"].actions()[-1].trigger()
+
+        self.assertEqual(self.v.speed, 42.5)
+        self.assertEqual(self.w.settings.value("viewport_speed", type=float), 42.5)
+        other = Editor(Path(self.tmp.name))
+        self.assertEqual(other.view.speed, 42.5)
+        other.close()
+
+    def test_viewport_appearance_preference_and_persistence(self):
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QComboBox
+
+        self.assertFalse(self.w.workspace.single)
+        self.assertTrue(all(not view.isHidden() for view in self.w.workspace.views))
+        top = self.w.workspace.plans[0]
+        top.setFocus()
+        self.w.workspace.toggle()
+        self.assertTrue(self.w.workspace.single)
+        self.assertFalse(top.isHidden())
+
+        def show_3d_window():
+            dialog = QApplication.activeModalWidget()
+            choice = dialog.findChild(QComboBox, "viewportAppearance")
+            choice.setCurrentIndex(choice.findData("3d"))
+            dialog.accept()
+
+        QTimer.singleShot(40, show_3d_window)
+        self.w.menus["Edit"].actions()[-1].trigger()
+
+        self.assertTrue(self.w.workspace.single)
+        self.assertFalse(self.v.isHidden())
+        self.assertTrue(all(view.isHidden() for view in self.w.workspace.plans))
+        self.assertEqual(
+            self.w.settings.value("viewport_appearance"), "3d"
+        )
+        other = Editor(Path(self.tmp.name))
+        self.assertTrue(other.workspace.single)
+        self.assertFalse(other.view.isHidden())
+        self.assertTrue(all(view.isHidden() for view in other.workspace.plans))
+        def show_four_windows():
+            dialog = QApplication.activeModalWidget()
+            choice = dialog.findChild(QComboBox, "viewportAppearance")
+            choice.setCurrentIndex(choice.findData("four"))
+            dialog.accept()
+
+        QTimer.singleShot(40, show_four_windows)
+        other.menus["Edit"].actions()[-1].trigger()
+        self.assertFalse(other.workspace.single)
+        self.assertTrue(all(not view.isHidden() for view in other.workspace.views))
+        self.assertEqual(other.settings.value("viewport_appearance"), "four")
+        other.close()
 
     def test_length_preference_and_persistence(self):
         from PySide6.QtCore import QTimer

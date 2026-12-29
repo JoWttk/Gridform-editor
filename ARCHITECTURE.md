@@ -32,4 +32,7 @@ The Qt import dialog runs gridform.importers.models under the active interpreter
 ## Length preferences
 core/units.py defines display conversion and grid choices. ui/lengths.py adapts numerical controls at the UI boundary. Projects store the physical grid step as a numeric stud value. The preferred display unit belongs to local settings. Switching units blocks control signals and does not issue a history command.
 
+Viewport fly speed is a local preference stored in QSettings as studs per second, independently of project data. The numeric preference is bounded to the same range as wheel-adjusted camera speed.
+Viewport appearance is also local: `four` shows the 3D, top, front and side views, while `3d` shows only the perspective viewport. New settings default to `four`.
+
 TextureCatalog resolves relative keys, with local project overrides. TextureCache owns OpenGL resources. PolygonBatch groups by image, mapping and tint. Repeated coordinates use local dimensions in studs. The GPU adjusts the horizontal scale to the image aspect ratio. Exporters use base colors.
