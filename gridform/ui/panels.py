@@ -100,6 +100,7 @@ class Hierarchy(QWidget):
         self.search = QLineEdit(placeholderText="Filter brushes…")
         self.tree = BrushTree(editor)
         self.tree.setHeaderHidden(True)
+        self.tree.setUniformRowHeights(True)
         self.tree.setRootIsDecorated(False)
         self.tree.setSelectionMode(QAbstractItemView.ExtendedSelection)
         layout.addWidget(self.search)
@@ -116,6 +117,19 @@ class Hierarchy(QWidget):
         state = self.editor.history.state
         with QSignalBlocker(self.tree):
             query = self.search.text().casefold()
+            if (
+                self.old is not None
+                and self.old[1] == query
+                and self.old[0] is not state.blocks
+            ):
+                previous = self.old[0]
+                if len(previous) == len(state.blocks) and all(
+                    a is b
+                    or (a.id, a.name, a.visible, a.group)
+                    == (b.id, b.name, b.visible, b.group)
+                    for a, b in zip(previous, state.blocks)
+                ):
+                    self.old = (state.blocks, query)
             if self.old != (state.blocks, query):
                 scroll = self.tree.verticalScrollBar().value()
                 collapsed = {
@@ -125,6 +139,7 @@ class Hierarchy(QWidget):
                 self.rows = {}
                 self.tree.clear()
                 labels = {}
+                brush_icon = icon("Block", self.editor.theme_action.isChecked())
                 self.members = {}
                 for b in state.blocks:
                     if b.group:
@@ -151,7 +166,7 @@ class Hierarchy(QWidget):
                         root.setData(0, Qt.UserRole + 1, b.group)
                         self.groups[b.group] = root
                     row = QTreeWidgetItem(self.groups.get(b.group, self.tree), [b.name])
-                    row.setIcon(0, icon("Block", self.editor.theme_action.isChecked()))
+                    row.setIcon(0, brush_icon)
                     row.setData(0, Qt.UserRole, b.id)
                     row.setCheckState(0, Qt.Checked if b.visible else Qt.Unchecked)
                     self.rows[b.id] = row

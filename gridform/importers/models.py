@@ -1,19 +1,24 @@
 """Convert Assimp node instances to editable, world-space triangle meshes."""
 
 import json
+import re
 import sys
-from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
 
 from gridform.core.polygons import rebuild
 from gridform.core.scene import COLORS, Block
+from gridform.importers.sizing import measure
 
 EXTENSIONS = (".obj", ".fbx", ".gltf", ".glb", ".ply", ".stl", ".dae")
 
 
 def color_for(material: dict, linear: bool) -> str:
+    if linear:
+        match = re.fullmatch(r"Gridform_RGB_([0-9a-fA-F]{6})", material.get("NAME", ""))
+        if match:
+            return "#" + match[1].lower()
     rgb = material.get("COLOR_DIFFUSE")
     if rgb is None:
         return COLORS[0]
@@ -36,8 +41,8 @@ def instances(scene):
 
 
 def read_model(
-    path: Path, scale=1.0, place=False, level=0.0, z_up=False
-) -> list[Block]:
+    path: Path, scale=1.0, place=False, level=0.0, z_up=False, probe=False
+) -> list[Block] | dict:
     import assimp_py as ai
 
     suffix = path.suffix.lower()
@@ -63,6 +68,15 @@ def read_model(
         if not np.isfinite(points).all():
             raise ValueError("Invalid vertex coordinates")
         indices = np.asarray(mesh.indices, dtype=np.int64).reshape(-1, 3)
+        name = (node_name or mesh.name or path.stem).strip() or "Mesh"
+        if probe:
+            # Preview only needs extrema of vertices used by valid triangles.
+            a, b, c = points[indices].transpose(1, 0, 2)
+            valid = indices[np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-12]
+            if len(valid):
+                used = points[valid.ravel()]
+                chunks.append((name, np.stack([used.min(0), used.max(0)]), None, None))
+            continue
         if np.linalg.det(matrix[:3, :3]) < 0:
             indices = indices[:, ::-1]
         # Reconnect corners split for shading normals and UV seams.
@@ -76,10 +90,11 @@ def read_model(
         color = color_for(
             scene.materials[mesh.material_index], suffix in (".gltf", ".glb")
         )
-        name = (node_name or mesh.name or path.stem).strip() or "Mesh"
         chunks.append((name, points[used], local.reshape(-1, 3), color))
     if not chunks:
         raise ValueError("No triangle meshes in this file")
+    if probe:
+        return measure(chunks)
     offset = np.zeros(3)
     if place:
         lo = np.min([p.min(0) for _, p, _, _ in chunks], axis=0)
@@ -103,8 +118,13 @@ def read_model(
 def main():
     src, out, options = sys.argv[1:]
     try:
-        items = read_model(Path(src), **json.loads(options))
-        result = {"items": [asdict(b) for b in items]}
+        opts = json.loads(options)
+        items = read_model(Path(src), **opts)
+        result = (
+            {"bounds": items}
+            if opts.get("probe")
+            else {"items": [vars(b) for b in items]}
+        )
     except Exception as exc:
         result = {"error": str(exc) or type(exc).__name__}
     Path(out).write_text(

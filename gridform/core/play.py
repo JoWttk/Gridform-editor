@@ -169,9 +169,10 @@ class Player:
         if jump and self.grounded:
             self.speed = 50.0
             self.grounded = False
-        n = max(1, int(np.ceil(min(dt, 0.08) * 100)))
+        dt = min(max(dt, 0.0), 0.2)
+        n = max(1, int(np.ceil(dt * 100)))
         for _ in range(n):
-            self.step(min(dt, 0.08) / n, move)
+            self.step(dt / n, move)
 
     def step(self, dt, move):
         for axis in (0, 2):

@@ -113,6 +113,8 @@ class Renderer:
             ],
         )
         self.last = None
+        self.box_rows = []
+        self.count = 0
         self.polygons = PolygonBatch(ctx, catalog or TextureCatalog())
 
     def draw(
@@ -146,16 +148,29 @@ class Renderer:
         if state is not self.last:
             self.polygons.update(state)
             rows = [
-                instance(b, b.id in state.selected)
+                (b, b.id in state.selected)
                 for b in state.blocks
                 if b.visible and not b.vertices and not b.texture
             ]
-            self.count = len(rows)
-            if rows:
-                data = np.array(rows, "f4")
+            changes = None
+            if len(rows) == self.count:
+                changes = [
+                    i
+                    for i, ((b, sel), (old, was)) in enumerate(zip(rows, self.box_rows))
+                    if b is not old or sel != was
+                ]
+            if changes is not None and len(changes) <= 128:
+                for i in changes:
+                    self.instances.write(
+                        np.asarray(instance(*rows[i]), "f4"), offset=i * 80
+                    )
+            elif rows:
+                data = np.asarray([instance(*row) for row in rows], "f4")
                 if self.instances.size < data.nbytes:
                     self.instances.orphan(data.nbytes * 2)
                 self.instances.write(data)
+            self.box_rows = rows
+            self.count = len(rows)
             self.last = state
         ctx.wireframe = wire
         self.polygons.draw(vp)

@@ -16,6 +16,18 @@ SHAPES = (
     "Plane",
     "Arch",
     "Stairs",
+    "Pyramid",
+    "Gable roof",
+    "Trapezoid",
+    "Door frame",
+    "L wall",
+    "Curved wall",
+    "Rounded box",
+    "Half cylinder",
+    "Dome",
+    "Pipe",
+    "Torus",
+    "Column",
 )
 
 
@@ -46,7 +58,7 @@ def profile(points, axis=2):
     return verts, faces
 
 
-def lathe(rows, n):
+def lathe(rows, n, *, closed=False):
     verts = []
     rings = []
     faces = []
@@ -57,9 +69,11 @@ def lathe(rows, n):
             ring.append(len(verts))
             verts.append([r * np.cos(angle), height, -r * np.sin(angle)])
         rings.append(ring)
-    if len(rings[0]) > 1:
+    if closed:
+        rings.append(rings[0])
+    elif len(rings[0]) > 1:
         faces.append(tuple(reversed(rings[0])))
-    if len(rings[-1]) > 1:
+    if not closed and len(rings[-1]) > 1:
         faces.append(tuple(rings[-1]))
     for low, high in zip(rings, rings[1:]):
         for i in range(n):
@@ -102,6 +116,68 @@ def shape(kind, n):
                 for r, angles in ((1, t), (0.72, t[::-1]))
                 for a in angles
             ]
+        )
+    elif kind == "Pyramid":
+        v = [(-1, 0, -1), (1, 0, -1), (1, 0, 1), (-1, 0, 1), (0, 1, 0)]
+        f = [(0, 1, 2, 3)] + [((i + 1) % 4, i, 4) for i in range(4)]
+    elif kind == "Gable roof":
+        v, f = profile([(-1, 0), (1, 0), (0, 1)])
+    elif kind == "Trapezoid":
+        v, f = profile([(-1, 0), (1, 0), (0.55, 1), (-0.55, 1)])
+    elif kind == "Door frame":
+        v, f = profile(
+            [
+                (-1, 0),
+                (-0.75, 0),
+                (-0.75, 0.85),
+                (0.75, 0.85),
+                (0.75, 0),
+                (1, 0),
+                (1, 1),
+                (-1, 1),
+            ]
+        )
+    elif kind == "L wall":
+        v, f = profile(
+            [(0, 0), (1, 0), (1, 0.18), (0.18, 0.18), (0.18, 1), (0, 1)], axis=1
+        )
+    elif kind == "Curved wall":
+        angles = np.linspace(0, np.pi / 2, n + 1)
+        v, f = profile(
+            [
+                (r * np.cos(a), r * np.sin(a))
+                for r, arc in [(1, angles), (0.8, angles[::-1])]
+                for a in arc
+            ],
+            axis=1,
+        )
+    elif kind == "Rounded box":
+        points = []
+        for i, (x, z) in enumerate([(1, 1), (-1, 1), (-1, -1), (1, -1)]):
+            for a in np.linspace(
+                i * np.pi / 2, (i + 1) * np.pi / 2, max(2, n // 4 + 1)
+            ):
+                points.append(
+                    (0.75 * x + 0.25 * np.cos(a), 0.75 * z + 0.25 * np.sin(a))
+                )
+        v, f = profile(points, axis=1)
+    elif kind == "Half cylinder":
+        v, f = profile([(np.cos(a), np.sin(a)) for a in np.linspace(0, np.pi, n + 1)])
+    elif kind == "Dome":
+        angles = np.linspace(0, np.pi / 2, max(3, n // 4) + 1)
+        v, f = lathe([(np.sin(a), round(float(np.cos(a)), 12)) for a in angles], n)
+    elif kind == "Pipe":
+        v, f = lathe([(0, 1), (1, 1), (1, 0.72), (0, 0.72)], n, closed=True)
+    elif kind == "Torus":
+        angles = np.linspace(0, 2 * np.pi, max(6, n // 2), endpoint=False)
+        v, f = lathe(
+            [(0.25 * np.sin(a), 0.75 + 0.25 * np.cos(a)) for a in angles],
+            max(6, n),
+            closed=True,
+        )
+    elif kind == "Column":
+        v, f = lathe(
+            [(0, 1), (0.08, 1), (0.14, 0.72), (0.86, 0.72), (0.92, 1), (1, 1)], n
         )
     elif kind == "Sphere":
         angles = np.linspace(-np.pi / 2, np.pi / 2, max(4, n // 2) + 1)
@@ -225,6 +301,46 @@ def rebuild(b, points, fs):
     )
     triangles(result)
     return result
+
+
+def transform_component(b, indices, operation, axis, value):
+    """Transform unique shared vertices around their world-space centroid."""
+    ids = list(dict.fromkeys(indices))
+    if len(ids) < 2:
+        raise ValueError("Select at least two vertices")
+    points = world(b)
+    selected = points[ids]
+    pivot = selected.mean(0)
+    relative = selected - pivot
+    if operation == "Rotate":
+        direction = normal(selected) if axis is None else np.eye(3)[axis]
+        angle = np.radians(value)
+        # Rodrigues rotation also covers an arbitrary face normal.
+        c, s = np.cos(angle), np.sin(angle)
+        result = (
+            relative * c
+            + np.cross(direction, relative) * s
+            + np.outer(relative @ direction, direction) * (1 - c)
+        )
+    elif operation == "Scale":
+        if value <= 0:
+            raise ValueError("Invalid scale")
+        result = relative.copy()
+        if axis is None:
+            result *= value
+        else:
+            result[:, axis] *= value
+    else:
+        raise ValueError(operation)
+    if np.allclose(relative, result, rtol=0, atol=1e-10):
+        return b
+    updated = points.copy()
+    updated[ids] = result + pivot
+    if len(np.unique(updated.round(8), axis=0)) < len(
+        np.unique(points.round(8), axis=0)
+    ):
+        raise ValueError("Overlapping vertices")
+    return rebuild(b, updated, faces(b))
 
 
 def move_component(b, indices, delta):

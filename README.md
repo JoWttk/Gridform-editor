@@ -1,6 +1,12 @@
-# Gridform 0.6.1
+# Gridform 0.6.5
 
 Editor desktop de blocos em 3D para planejar mapas FPS em studs. A interface pode ser usada em português, espanhol ou inglês.
+
+## Mapas grandes
+
+As vistas 2D reaproveitam camadas estáticas durante a edição. A renderização 3D atualiza apenas as faixas alteradas quando a organização das malhas permite. Em lotes grandes de polígonos, o editor descarta trechos inteiros fora do campo de visão. Essas otimizações são automáticas e preservam a geometria na exportação.
+
+Para atualizar a partir de 0.6.1 a 0.6.4, feche o editor, faça uma cópia do projeto e extraia o pacote de atualização ao lado de main.py, substituindo os arquivos correspondentes. Inicie pelo run.bat. Para atualizar um executável local, feche o editor e execute gerar_exe.bat novamente.
 
 ## Windows 10 ou 11, 64 bits
 
@@ -41,7 +47,7 @@ Esta simulação local usa uma rig estática, altura padrão de 5 studs e colis�
 
 ## Imagem de referência
 
-Use **Exibir > Abrir referência…** (Ctrl+Shift+I). Arraste o título do painel para deixá-lo flutuante ou encaixar na lateral. A roda ajusta o zoom, o botão esquerdo arrasta a imagem e dois cliques ajustam ao painel. Se fechar, reabra em **Janela > Imagem de referência**. A referência fica disponível durante a sessão e não entra no mapa nem nas exportações.
+Use **Exibir > Abrir referência…** (Ctrl+Shift+I). A referência abre em uma janela independente que fica por cima dos outros aplicativos, mesmo ao minimizar o editor. Arraste a janela pelo título. Ela fecha junto com o Gridform. A roda ajusta o zoom, o botão esquerdo arrasta a imagem e dois cliques ajustam à janela. Se fechar, reabra em **Janela > Imagem de referência**. A referência fica disponível durante a sessão e não entra no mapa nem nas exportações.
 
 ## Cores e texturas
 
@@ -70,15 +76,27 @@ A mudança não altera a geometria, o histórico nem a escala de importação e 
 
 1. Use Arquivo > Importar… ou Ctrl+I. Selecione um OBJ, FBX, glTF, GLB, PLY, STL ou DAE. Para testar, experimente examples/import/example.obj ou examples/Foundry.gltf.
 2. Mantenha o MTL junto do OBJ e preserve os caminhos dos buffers .bin de um glTF externo. Prefira um GLB quando quiser transportar tudo em um arquivo.
-3. Escolha a escala. Comece em 1 para um arquivo gerado no Gridform. Se estiver deitado, desfaça e tente converter Z vertical em Y vertical.
+3. Compare a vista frontal com o R6 de 5 studs. Se o modelo estiver deitado, selecione a conversão de Z vertical em Y vertical. Confira as medidas da cena em X, Y e Z.
 4. Mantenha as coordenadas do arquivo ou centralize o conjunto na grade, com o ponto mais baixo na altura Base Y. A posição relativa entre as peças é preservada.
 5. Confirme. O editor seleciona e enquadra as malhas na cena atual. Ctrl+Z remove a importação inteira. Salve o projeto .gridform para manter a geometria editável sem depender do modelo original.
+
+### Escala de importação
+
+- Se houver um único R6 em pé com cabeça, tronco, braços e pernas em malhas separadas com nomes padrão em inglês, o editor sugere ajustar a altura dele para 5 studs. A escala vale para o mapa inteiro.
+- Sem um R6 identificado, o editor sugere metros para glTF/GLB externos e studs para os demais arquivos, incluindo glTF do Gridform. Confira a sugestão. Em arquivos sem referência de tamanho, a escala desejada pode variar.
+- Em **Mapa · usar uma medida conhecida**, selecione uma peça, como uma porta, escolha altura e digite, por exemplo, 8 studs. A prévia compara a peça ao R6. Os números da cena inteira incluem todo o mapa. Em uma malha única, use uma dimensão conhecida do conjunto.
+- **Modelo · altura de 5 studs (R6)** ajusta a altura do conjunto inteiro. Use para personagens. Há também opções de metros, centímetros, studs e escala manual.
 
 A importação lê malhas trianguladas estáticas, transformações, nomes e cores básicas quando disponíveis. Não mantém a hierarquia original, texturas, UVs, rig, animações, luzes ou câmeras. As UVs são recalculadas ao exportar. Geometria duplicada em costuras é unida por posição dentro de cada malha. Para mapas densos, prefira importar por setores. A leitura usa outro processo, mas a exibição de muitas arestas pode reduzir o desempenho. Projetos com cores personalizadas importadas devem ser abertos na versão 0.4 ou posterior. Guarde uma cópia antes de atualizar.
 
 ## Importar no Roblox Studio
 
-Use de preferência o glTF que funcionou no Studio. Teste examples/TestCube.gltf para conferir a escala. O cubo tem 4 unidades em cada eixo.
+Para conferir as cores, importe **examples/TestRGB.gltf**. Ele contém cinco cubos em vermelho, verde, azul, amarelo e roxo.
+
+Em **Arquivo > Exportar glTF** (Ctrl+Alt+E), escolha **Roblox · paleta RGB embutida**. Cada peça usa a sua cor RGB numa imagem PNG compartilhada dentro do glTF. Mantenha a importação de texturas habilitada. A cor visual vem da textura e a propriedade Color da MeshPart pode permanecer branca. As imagens personalizadas da pasta textures continuam exclusivas do editor.
+
+Para manter as coordenadas UV de projeção e a cor diretamente no material, escolha **Padrão · cores do material**. Use essa opção se for editar os materiais em outro programa.
+ Teste examples/TestCube.gltf para conferir a escala. O cubo tem 4 unidades em cada eixo.
 
 Reabra o projeto .gridform e gere um arquivo novo. A atualização não altera exportações antigas. Em File > Export glTF… (Ctrl+Alt+E) o editor gera um único .gltf com dados embutidos, sem precisar de um arquivo .bin ao lado. Use File > Import no Studio. Confira a escala na prévia, o tamanho do cubo, os materiais e as colisões. O formato glTF define unidades métricas e leitores podem aplicar conversões. Use o fator de escala se necessário. Para manter os objetos separados, deixe Merge Meshes desligado.
 
@@ -98,6 +116,8 @@ O pacote inclui os dois exemplos em FBX. O exportador roda sem Blender e sem SDK
 
 ## Modelagem na versão 0.3
 
+As 12 novas formas são pirâmide, telhado de duas águas, trapézio, batente de porta, parede em L, parede curva, bloco arredondado, meio cilindro, cúpula, tubo, toro e coluna.
+
 Escolha Shape na barra superior. B permite desenhar outra peça do tipo atual. Ajuste Segments antes de criar cilindros, cones, esferas, arcos e escadas. Nas escadas, o campo controla o número de degraus. Prism é triangular. Plane cria uma superfície aberta no plano da vista. As formas são convertidas em geometria editável na criação.
 
 | Tecla ou comando | Como usar |
@@ -106,6 +126,8 @@ Escolha Shape na barra superior. B permite desenhar outra peça do tipo atual. A
 | 2 | Selecione o quadrado azul no meio da aresta. Arraste para mover os dois extremos. |
 | 3 | Clique diretamente na superfície na câmera. Nas vistas 2D, use o marcador central da face. |
 | Tab | Alterne entre vértices, arestas e faces. |
+| W / E / R | Com um componente selecionado, mova, gire ou redimensione arrastando um eixo na câmera. Pressione 1 para voltar ao objeto. |
+| Ctrl+T | Digite o ângulo em graus. Selecione X, Y, Z ou a normal da face. |
 | Ctrl+E | Extrude avança a face selecionada pela normal, em studs. Também dá volume a um Plane. |
 | I | Inset cria uma face interna. O percentual controla a redução em direção ao centro. |
 | Ctrl+B | Bevel corta a aresta selecionada. No modo de objeto, corta todas as arestas externas. |
@@ -113,6 +135,10 @@ Escolha Shape na barra superior. B permite desenhar outra peça do tipo atual. A
 | C | Selecione o sólido, pressione C e arraste uma linha atravessando a peça numa vista 2D. As duas metades ficam selecionadas. |
 | Geometry > Carve | Selecione a parede e os cortadores. A peça que aparece primeiro na hierarquia é a base. As demais são subtraídas e consumidas. |
 | Geometry > Union ou Intersection | Combina os sólidos selecionados ou mantém o volume comum. Ctrl+Z desfaz a operação inteira. |
+
+**Girar uma face.** Pressione 3, clique na superfície e pressione E. Arraste um dos três eixos. Com Snap ligado, o giro avança de 15 em 15 graus e a escala muda de 10 em 10%. Nas vistas 2D, arraste o marcador horizontalmente para girar no plano da vista ou redimensionar uniformemente. Para girar a face no próprio plano use Ctrl+T e escolha Normal da face. O comando numérico ignora o Snap.
+
+O pivô é a média dos vértices selecionados. Para girar ou redimensionar vértices no modo V, selecione dois ou mais com Ctrl+clique. Um vértice isolado pode ser movido com W. As faces vizinhas acompanham os vértices compartilhados. Ângulos grandes podem causar interseções. Use Ctrl+Z para desfazer.
 
 **Exercício rápido.** Abra Foundry e pressione 3. Clique na face inclinada da rampa azul na câmera. Pressione I e confirme 25%. Pressione Ctrl+E e confirme 1 stud. A face interna sobe e a borda fica no lugar. Para criar uma rampa do zero, desenhe um bloco com B, use 2 e leve uma aresta superior até a inferior correspondente. Vértices coincidentes se fundem.
 
@@ -138,7 +164,8 @@ Aperte 1 e clique em uma peça. Use W, E ou R e arraste uma linha colorida para 
 | --- | --- |
 | RMB + mouse e WASD | Olhar e voar |
 | Q / E com RMB, Shift | Descer, subir e acelerar |
-| Roda, roda com RMB | Avançar ou recuar, ajustar velocidade |
+| Roda, roda com RMB | Avançar ou recuar, ajustar velocidade até soltar o botão direito |
+| Ctrl+Home | Restaurar a velocidade de voo padrão de 16 studs/s nas preferências |
 | MMB e arrastar | Deslocar câmera |
 | F, Home | Enquadrar seleção ou cena, restaurar câmera |
 | Ctrl + clique | Alternar peça na seleção |

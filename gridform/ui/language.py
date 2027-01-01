@@ -23,6 +23,9 @@ from .viewportAppearence import selector as viewport_appearance_selector
 
 LANGUAGES = {"en": "English", "pt_BR": "Português (Brasil)", "es": "Español"}
 TEXT = """Model processing failed.|Falha ao processar o modelo.|Error al procesar el modelo.
+Roblox · embedded RGB palette|Roblox · paleta RGB embutida|Roblox · paleta RGB integrada
+Standard · material colors|Padrão · cores do material|Estándar · colores del material
+Colors|Cores|Colores
 FBX writer|Exportador FBX|Exportador FBX
 Blender (optional)|Blender (opcional)|Blender (opcional)
 Select Blender executable|Selecione o executável do Blender|Selecciona el ejecutable de Blender
@@ -91,6 +94,14 @@ Block|Bloco|Bloque
 Vertex|Vértice|Vértice
 Edge|Aresta|Arista
 Face|Face|Cara
+Rotate component…|Girar componente…|Girar componente…
+Face normal|Normal da face|Normal de la cara
+Axis|Eixo|Eje
+Angle (°)|Ângulo (°)|Ángulo (°)
+Select at least two vertices|Selecione uma face, uma aresta ou pelo menos dois vértices|Selecciona una cara, una arista o al menos dos vértices
+Select a component first|Selecione um componente primeiro|Selecciona un componente primero
+Overlapping vertices|Vértices sobrepostos|Vértices superpuestos
+Drag an axis|Arraste um eixo|Arrastra un eje
 Clip|Cortar|Cortar
 Snap|Ajustar à grade|Ajustar a cuadrícula
 Base Y|Base Y|Base Y
@@ -106,6 +117,18 @@ Prism|Prisma|Prisma
 Plane|Plano|Plano
 Arch|Arco|Arco
 Stairs|Escada|Escalera
+Pyramid|Pirâmide|Pirámide
+Gable roof|Telhado de duas águas|Tejado a dos aguas
+Trapezoid|Trapézio|Trapecio
+Door frame|Batente de porta|Marco de puerta
+L wall|Parede em L|Pared en L
+Curved wall|Parede curva|Pared curva
+Rounded box|Bloco arredondado|Bloque redondeado
+Half cylinder|Meio cilindro|Medio cilindro
+Dome|Cúpula|Cúpula
+Pipe|Tubo|Tubo
+Torus|Toro|Toroide
+Column|Coluna|Columna
 Mesh|Malha|Malla
 Position|Posição|Posición
 Rotation °|Rotação °|Rotación °
@@ -188,11 +211,29 @@ top (x/z)|superior (x/z)|superior (x/z)
 front (x/y)|frente (x/y)|frente (x/y)
 side (z/y)|lateral (z/y)|lateral (z/y)
 RMB  Fly    ·    F  Frame    ·    Space  Maximize|Botão direito  Voar  ·  F  Enquadrar  ·  Espaço  Maximizar|Botón derecho  Volar  ·  F  Encuadrar  ·  Espacio  Maximizar
+Reset fly speed|Restaurar velocidade de voo|Restablecer velocidad de vuelo
 Fly speed|Velocidade de voo|Velocidad de vuelo
 Draw the cutting line in a 2D view|Desenhe a linha de corte em uma vista 2D|Dibuja la línea de corte en una vista 2D
 Import|Importar|Importar
 Import model|Importar modelo|Importar modelo
 3D models|Modelos 3D|Modelos 3D
+Front bounds|Vista frontal|Vista frontal
+Map · match detected R6|Mapa · ajustar ao R6 detectado|Mapa · ajustar al R6 detectado
+Source · studs|Original · studs|Original · studs
+Source · meters|Origem em metros|Origen en metros
+Source · centimeters|Origem em centímetros|Origen en centímetros
+Model · 5 studs tall|Modelo · altura de 5 studs (R6)|Modelo · altura de 5 studs (R6)
+Map · match a known dimension|Mapa · usar uma medida conhecida|Mapa · usar una medida conocida
+Manual scale|Escala manual|Escala manual
+Entire scene|Cena inteira|Escena entera
+Reference part|Peça de referência|Pieza de referencia
+Width (X)|Largura (X)|Ancho (X)
+Height (Y)|Altura (Y)|Altura (Y)
+Depth (Z)|Profundidade (Z)|Profundidad (Z)
+Measure|Dimensão|Dimensión
+Target size|Medida desejada|Medida deseada
+One factor applies to the entire scene. For a map, use a known dimension such as the height of a door.|A escala vale para a cena inteira. Para um mapa, use uma medida conhecida, como a altura de uma porta.|La escala se aplica a toda la escena. Para un mapa, usa una medida conocida, como la altura de una puerta.
+Zero dimension. Choose another axis or part.|Medida zero. Escolha outro eixo ou outra peça.|Medida cero. Elige otro eje u otra pieza.
 Scale factor|Fator de escala|Factor de escala
 Placement|Posicionamento|Ubicación
 Keep file coordinates|Manter coordenadas do arquivo|Conservar coordenadas del archivo
@@ -279,6 +320,7 @@ def apply_language(editor, code):
             if label:
                 action.setText(t(label))
                 action.setToolTip(t(label) + "   " + action.shortcut().toString())
+    editor.reference.translate()
     for dock in editor.docks:
         dock.setWindowTitle(t(dock.objectName()))
     for bar in editor.findChildren(QToolBar):
@@ -353,12 +395,13 @@ def controls():
 Ctrl+Alt+E   Exportar glTF. Ctrl+Shift+E   Exportar FBX.
 B   Arraste na grade para desenhar a forma escolhida.
 1   Selecionar. Ctrl+clique para selecionar mais peças.
-W / E / R   Mover, girar ou redimensionar.
+W / E / R   Mover, girar ou redimensionar. Ctrl+T gira o componente por ângulo.
 V / 2 / 3   Vértice, aresta ou face. Tab alterna entre os modos.
 C   Arraste uma linha sobre o sólido em uma vista 2D para cortar.
 Espaço ou clique duplo   Maximizar ou restaurar a vista.
 F   Enquadrar seleção. Home restaura a câmera.
 Botão direito + WASD   Voar. Q/E desce/sobe. Shift acelera.
+Ctrl+Home   Restaurar velocidade de voo. Roda durante o voo ajusta só até soltar o botão direito.
 Roda   Zoom. Botão do meio desloca a vista. Esc cancela.
 [ / ]   Alterar grade. A rotação usa passos de 15°.
 Ctrl+G   Agrupar. Ctrl+Shift+G   Desagrupar. Alt+clique   Selecionar uma peça.
@@ -368,12 +411,13 @@ Shift+Z   Alternar aramado.""",
 Ctrl+Alt+E   Exportar glTF. Ctrl+Shift+E   Exportar FBX.
 B   Arrastra en la cuadrícula para dibujar la forma elegida.
 1   Seleccionar. Ctrl+clic para seleccionar más piezas.
-W / E / R   Mover, girar o cambiar el tamaño.
+W / E / R   Mover, girar o cambiar el tamaño. Ctrl+T gira el componente por ángulo.
 V / 2 / 3   Vértice, arista o cara. Tab alterna los modos.
 C   Arrastra una línea sobre el sólido en una vista 2D para cortar.
 Espacio o doble clic   Maximizar o restaurar la vista.
 F   Encuadrar selección. Home restablece la cámara.
 Botón derecho + WASD   Volar. Q/E baja/sube. Shift acelera.
+Ctrl+Home   Restablecer velocidad de vuelo. La rueda ajusta la velocidad hasta soltar el botón derecho.
 Rueda   Zoom. Botón central desplaza la vista. Esc cancela.
 [ / ]   Cambiar cuadrícula. La rotación usa pasos de 15°.
 Ctrl+G   Agrupar. Ctrl+Shift+G   Desagrupar. Alt+clic   Seleccionar una pieza.

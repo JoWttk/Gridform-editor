@@ -8,9 +8,12 @@ from gridform.core.polygons import (
     move_component,
     primitive,
     ray_hit,
+    transform_component,
     world,
 )
 from gridform.core.spatial import pick
+
+from .language import t
 
 MODES = ("Vertex", "Edge", "Face")
 
@@ -23,6 +26,7 @@ class Components:
         self.clear()
 
     def clear(self):
+        self.operation = "Move"
         self.owner = None
         self.indices = ()
         self.face = None
@@ -53,6 +57,32 @@ class Components:
     def move(self, state, delta):
         return state.map_selected(lambda b: move_component(b, self.indices, delta))
 
+    def transform(self, state, axis, value, operation=None):
+        op = operation or self.operation
+        if not self.active() or state.selected != {self.owner}:
+            raise ValueError("Select a component first")
+        return state.map_selected(
+            lambda b: transform_component(b, self.indices, op, axis, value)
+        )
+
+    def drag_transform(self, state, axis, pixels):
+        if self.operation == "Rotate":
+            amount = pixels * 0.6
+            if self.view.snap:
+                amount = round(amount / 15) * 15
+            text = f"{amount:+g}°"
+        else:
+            amount = 1 + pixels / 100
+            if self.view.snap:
+                amount = round(amount, 1)
+            amount = max(0.1 if self.view.snap else 0.01, amount)
+            text = f"{amount * 100:.1f}%"
+        result = self.transform(state, axis, amount)
+        self.view.message.emit(
+            f"{t(self.operation)}  {'XYZ'[axis] if axis is not None else 'XYZ'}  {text}"
+        )
+        return result
+
     def project(self, b):
         v = self.view
         matrix = v.camera.matrix(v.width(), v.height())
@@ -70,6 +100,13 @@ class Components:
             return edges(b)
         return faces(b)
 
+    def centers(self, pts, targets):
+        if self.view.mode == "Vertex":
+            return pts
+        if self.view.mode == "Edge" or all(len(ids) == 3 for ids in targets):
+            return pts[np.asarray(targets)].mean(1)
+        return np.array([pts[list(ids)].mean(0) for ids in targets])
+
     def paint(self, p, pts, camera=False):
         b = self.current()
         if not b or self.view.mode not in MODES:
@@ -84,9 +121,15 @@ class Components:
             if self.view.mode == "Edge" and len(q) == 2:
                 p.drawLine(*q)
         if self.view.mode != "Face" or not camera:
-            for ids in self.targets(b):
-                pos = pts[list(ids)].mean(0)
-                chosen = self.active() and set(ids).issubset(self.indices)
+            targets = self.targets(b)
+            positions = self.centers(pts, targets)
+            w, h = p.device().width(), p.device().height()
+            active = self.active()
+            indices = set(self.indices)
+            mask = ((positions >= -4) & (positions <= [w + 4, h + 4])).all(1)
+            for i in np.flatnonzero(mask):
+                pos = positions[i]
+                chosen = active and indices.issuperset(targets[i])
                 color = (
                     "#ffb627"
                     if chosen
@@ -99,6 +142,8 @@ class Components:
     def choose(self, b, ids, face=None, ctrl=False):
         if ctrl and self.view.mode == "Vertex" and self.owner == b.id:
             ids = tuple(sorted(set(ids) ^ set(self.indices)))
+        if len(ids) < 2:
+            self.operation = "Move"
         self.owner = b.id
         self.indices = tuple(ids)
         self.face = face
@@ -110,7 +155,7 @@ class Components:
         if not b:
             return False
         targets = self.targets(b)
-        distances = [np.linalg.norm(pts[list(ids)].mean(0) - xy) for ids in targets]
+        distances = np.linalg.norm(self.centers(pts, targets) - xy, axis=1)
         i = int(np.argmin(distances))
         if distances[i] > 10:
             return False

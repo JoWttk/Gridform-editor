@@ -27,7 +27,7 @@ from .lengths import LengthField, apply_unit, show_lengths
 from .ortho import Workspace
 from .panels import Hierarchy, Inspector
 from .reference import Reference
-from .speed import load_speed
+from .speed import DEFAULT_SPEED, load_speed
 from .style import CLASSIC, PATHS, STYLE, icon
 from .viewport import Viewport
 from .viewportAppearence import load as load_viewport_appearance
@@ -90,8 +90,7 @@ class Editor(QMainWindow):
         self.resizeDocks([self.docks[2]], [90], Qt.Vertical)
         self.docks[2].hide()
         self.reference = Reference(self)
-        self.docks.append(self.reference)
-        self.menus["Window"].addAction(self.reference.toggleViewAction())
+        self.action("Window", "Reference image", "", self.reference.present)
         self.build_actions()
         self.theme_action = self.action("Window", "Classic theme", "", self.theme)
         self.theme_action.setCheckable(True)
@@ -125,6 +124,7 @@ class Editor(QMainWindow):
                 source = action.property("sourceLabel")
                 if source in PATHS:
                     action.setIcon(icon(source, classic))
+        self.reference.setStyleSheet(self.styleSheet())
         self.hierarchy.old = None
         self.hierarchy.refresh()
 
@@ -208,6 +208,7 @@ class Editor(QMainWindow):
             "View", "Open reference…", "Ctrl+Shift+I", self.reference.choose, bar
         )
         self.action("View", "Reset camera", "Home", self.reset_camera)
+        self.action("View", "Reset fly speed", "Ctrl+Home", self.reset_speed)
         self.action("View", "Wireframe", "Shift+Z", self.toggle_wire).setCheckable(True)
         self.action(
             "View",
@@ -284,6 +285,26 @@ class Editor(QMainWindow):
 
     def tool(self, mode):
         self.view.cancel()
+        for plan in self.workspace.plans:
+            if plan.drag:
+                plan.cancel()
+        parts = self.view.parts
+        if (
+            self.view.mode in modeling.MODES
+            and parts.active()
+            and mode in ("Move", "Rotate", "Scale")
+        ):
+            self.modes[self.view.mode].setChecked(True)
+            if mode != "Move" and len(parts.indices) < 2:
+                self.statusBar().showMessage(t("Select at least two vertices"), 4000)
+                return
+            parts.operation = mode
+            self.statusBar().showMessage(
+                f"{t(self.view.mode)} · {t(mode)}   /   {t('Drag an axis')}", 4000
+            )
+            self.view.update()
+            self.workspace.redraw()
+            return
         self.view.parts.clear()
         self.view.mode = mode
         self.inspector.refresh()
@@ -301,6 +322,14 @@ class Editor(QMainWindow):
             self.view.width() / self.view.height(),
         )
         self.view.update()
+
+    def reset_speed(self):
+        self.view.cancel()
+        self.view.speed = DEFAULT_SPEED
+        self.settings.setValue("viewport_speed", DEFAULT_SPEED)
+        self.statusBar().showMessage(
+            f"{t('Fly speed')}  {DEFAULT_SPEED:g} studs/s", 3000
+        )
 
     def reset_camera(self):
         self.view.camera = Camera()
@@ -358,7 +387,7 @@ class Editor(QMainWindow):
         if self.view.parts.owner not in s.selected or len(s.selected) != 1:
             self.view.parts.clear()
         name = self.path.name if self.path else t("Untitled")
-        self.setWindowTitle(("* " if self.dirty() else "") + name + "   —   Gridform")
+        self.setWindowTitle(("* " if self.dirty() else "") + name + "   |   Gridform")
         self.undo.setEnabled(bool(self.history.done))
         self.redo.setEnabled(bool(self.history.future))
         chosen = s.chosen()
@@ -404,6 +433,8 @@ class Editor(QMainWindow):
         if self.workspace.single:
             self.workspace.toggle()
         for plan in self.workspace.plans:
+            plan.layers.clear()
+            plan.paths.clear()
             plan.center[:] = 0
             plan.scale = 9
             plan.frame([b for b in state.blocks if b.visible])
@@ -510,6 +541,7 @@ class Editor(QMainWindow):
         if not self.confirm():
             e.ignore()
             return
+        self.reference.close()
         self.settings.setValue("quad_layout", self.saveState())
         self.settings.setValue("geometry", self.saveGeometry())
         self.clear_backup()
@@ -518,7 +550,7 @@ class Editor(QMainWindow):
     def help(self):
         QMessageBox.information(
             self,
-            "Gridform 0.6.1   /   " + t("Controls"),
+            "Gridform 0.6.5   /   " + t("Controls"),
             controls()
-            or "Ctrl+I   Import model. Ctrl+,   Preferences.\nCtrl+Alt+E   Export glTF. Ctrl+Shift+E   Export FBX.\nB   Draw the selected Shape. V / 2 / 3   Vertex, edge, face.\nClick a marker, then drag a colored axis. Ctrl-click vertices to add.\nGeometry   Extrude, inset, bevel, hollow, carve and booleans.\nC   Drag a line across a selected solid in a 2D view to split it.\nSpace / double-click   Maximize or restore a view.\nB   Drag on a grid to create a brush. Height sets hidden thickness.\n1   Drag edges or center crosses to move. White grips resize unrotated boxes.\nDrag empty space to select enclosed boxes. Wheel zooms.\n1   Select. Ctrl-click to toggle more brushes.\nW / E / R   Drag an axis to move, rotate or resize.\nF   Frame selection or scene. Home resets the camera.\nRMB + WASD   Fly. Q / E down / up. Shift boosts speed.\nScroll   Dolly or change fly speed with RMB held.\nMMB   Pan. Escape cancels a drag.\n[ / ]   Change snap step. Rotation snaps to 15°.\nCtrl+G   Group. Ctrl+Shift+G   Ungroup. Alt-click   Select one part.\nCtrl+D   Duplicate. Delete removes selected brushes.\nCtrl+Z / Ctrl+Y   Undo / redo. Shift+Z   Wireframe.",
+            or "Ctrl+I   Import model. Ctrl+,   Preferences.\nCtrl+Alt+E   Export glTF. Ctrl+Shift+E   Export FBX.\nB   Draw the selected Shape. V / 2 / 3   Vertex, edge, face.\nClick a marker, then drag a colored axis. Ctrl-click vertices to add.\nGeometry   Extrude, inset, bevel, hollow, carve and booleans.\nC   Drag a line across a selected solid in a 2D view to split it.\nSpace / double-click   Maximize or restore a view.\nB   Drag on a grid to create a brush. Height sets hidden thickness.\n1   Drag edges or center crosses to move. White grips resize unrotated boxes.\nDrag empty space to select enclosed boxes. Wheel zooms.\n1   Select. Ctrl-click to toggle more brushes.\nW / E / R   Move, rotate or resize. Ctrl+T rotates a component by angle.\nF   Frame selection or scene. Home resets the camera.\nRMB + WASD   Fly. Q / E down / up. Shift boosts speed.\nScroll   Dolly or temporarily change speed during flight. Ctrl+Home resets speed.\nMMB   Pan. Escape cancels a drag.\n[ / ]   Change snap step. Rotation snaps to 15°.\nCtrl+G   Group. Ctrl+Shift+G   Ungroup. Alt-click   Select one part.\nCtrl+D   Duplicate. Delete removes selected brushes.\nCtrl+Z / Ctrl+Y   Undo / redo. Shift+Z   Wireframe.",
         )

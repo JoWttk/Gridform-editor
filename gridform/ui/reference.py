@@ -3,7 +3,6 @@ from pathlib import Path
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QPainter, QPixmap
 from PySide6.QtWidgets import (
-    QDockWidget,
     QFileDialog,
     QGraphicsScene,
     QGraphicsView,
@@ -52,34 +51,62 @@ class Canvas(QGraphicsView):
         self.fit()
 
 
-class Reference(QDockWidget):
+class Reference(QWidget):
     def __init__(self, editor):
-        super().__init__("Reference image", editor)
+        # A parentless window remains visible when the main window is minimized.
+        super().__init__(
+            None,
+            Qt.Window
+            | Qt.WindowStaysOnTopHint
+            | Qt.CustomizeWindowHint
+            | Qt.WindowTitleHint
+            | Qt.WindowCloseButtonHint,
+        )
+        self.setWindowIcon(editor.windowIcon())
+        self.setAttribute(Qt.WA_QuitOnClose, False)
+        self.setWindowTitle(t("Reference image"))
         self.editor = editor
         self.setObjectName("Reference image")
-        self.setAllowedAreas(Qt.LeftDockWidgetArea | Qt.RightDockWidgetArea)
-        body = QWidget()
-        layout = QVBoxLayout(body)
+        layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
         row = QHBoxLayout()
         self.canvas = Canvas()
         self.label = QLabel()
         self.label.setTextFormat(Qt.PlainText)
+        self.buttons = {}
         for label, fn in [
             ("Open", self.choose),
             ("Fit", self.canvas.fit),
             ("Clear", self.clear),
         ]:
-            b = QPushButton(label)
+            b = QPushButton(t(label))
+            self.buttons[label] = b
             b.clicked.connect(fn)
             row.addWidget(b)
         layout.addLayout(row)
         layout.addWidget(self.canvas)
         layout.addWidget(self.label)
-        self.setWidget(body)
-        editor.addDockWidget(Qt.LeftDockWidgetArea, self)
-        editor.resizeDocks([self], [300], Qt.Horizontal)
-        self.hide()
+        self.resize(395, 360)
+        geom = editor.settings.value("reference/geometry")
+        if geom:
+            self.restoreGeometry(geom)
+
+    def translate(self):
+        self.setWindowTitle(t("Reference image"))
+        for key, button in self.buttons.items():
+            button.setText(t(key))
+
+    def closeEvent(self, event):
+        self.editor.settings.setValue("reference/geometry", self.saveGeometry())
+        super().closeEvent(event)
+
+    def present(self):
+        if not self.canvas.scene().items():
+            self.choose()
+            return
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
 
     def clear(self):
         self.canvas.scene().clear()
@@ -113,6 +140,5 @@ class Reference(QDockWidget):
         )
         self.label.setToolTip(str(path))
         self.editor.settings.setValue("reference/folder", str(path.parent))
-        self.show()
-        self.raise_()
+        self.present()
         self.canvas.fit()

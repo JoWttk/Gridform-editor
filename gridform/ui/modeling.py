@@ -30,6 +30,9 @@ def install(editor, bar):
         lambda n: setattr(editor.view.parts, "segments", n)
     )
     editor.menus["Geometry"].addSeparator()
+    editor.action(
+        "Geometry", "Rotate component…", "Ctrl+T", lambda: rotate_exact(editor)
+    )
     for op, key in [
         ("Extrude", "Ctrl+E"),
         ("Inset", "I"),
@@ -50,6 +53,35 @@ def install(editor, bar):
             else "Vertex"
         ),
     )
+
+
+def rotate_exact(editor):
+    parts = editor.view.parts
+    if not parts.active() or len(parts.indices) < 2:
+        editor.statusBar().showMessage(t("Select at least two vertices"), 4000)
+        return
+    axes = ["X", "Y", "Z"]
+    if parts.face is not None:
+        axes.append(t("Face normal"))
+    title = t("Rotate component…")
+    axis, ok = QInputDialog.getItem(
+        editor, title, t("Axis"), axes, len(axes) - 1, False
+    )
+    if not ok:
+        return
+    degrees, ok = QInputDialog.getDouble(
+        editor, title, t("Angle (°)"), 15, -360, 360, 3
+    )
+    if not ok:
+        return
+    try:
+        index = axes.index(axis)
+        result = parts.transform(
+            editor.history.state, index if index < 3 else None, degrees, "Rotate"
+        )
+        editor.commit("Rotate", result)
+    except ValueError as exc:
+        editor.statusBar().showMessage(t(str(exc)), 5000)
 
 
 def run(editor, op, value=None):

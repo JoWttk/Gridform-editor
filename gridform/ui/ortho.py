@@ -1,9 +1,10 @@
 from dataclasses import replace
+from functools import lru_cache
 from itertools import product
 
 import numpy as np
 from PySide6.QtCore import QEvent, QLineF, QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QSplitter, QWidget
 
 from gridform.core.polygons import drawn, edges, vec
@@ -13,6 +14,11 @@ from gridform.core.spatial import rotate_selection
 
 from .components import MODES
 from .language import t
+
+
+@lru_cache(256)
+def edge_indices(pairs):
+    return np.asarray(pairs, dtype=np.intp)
 
 
 class Plan(QWidget):
@@ -27,6 +33,8 @@ class Plan(QWidget):
         self.scale = 9.0
         self.center = np.zeros(2)
         self.drag = None
+        self.paths = {}
+        self.layers = {}
         self.setMouseTracking(True)
         self.setMinimumSize(145, 110)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -109,36 +117,105 @@ class Plan(QWidget):
             if any(d)
         ]
 
+    def outline(self, b):
+        cached = self.paths.get(b.id)
+        if cached is not None and cached[0] is b:
+            return cached[1]
+        pts = corners(b)[:, self.axes].tolist()
+        path = QPainterPath()
+        for a, c in edges(b):
+            if pts[a] != pts[c]:
+                path.moveTo(*pts[a])
+                path.lineTo(*pts[c])
+        self.paths[b.id] = (b, path)
+        return path
+
+    def layer(self, p, state, selected):
+        items = tuple(
+            b
+            for b in state.blocks
+            if b.visible and (b.id in state.selected) == selected
+        )
+        if not items:
+            self.layers.pop(selected, None)
+            return
+        dpr = self.devicePixelRatioF()
+        key = (self.width(), self.height(), dpr, self.scale, *self.center, items)
+        old = self.layers.get(selected)
+        if old is not None and old[0] == key:
+            p.drawPixmap(0, 0, old[1])
+            return
+        # During a drag only the moving layer needs repainting.
+        cache = (
+            not selected or len(items) >= 32 or sum(len(b.faces) for b in items) > 1024
+        )
+        if cache:
+            pix = QPixmap(self.size() * dpr)
+            pix.setDevicePixelRatio(dpr)
+            pix.fill(Qt.transparent)
+            painter = QPainter(pix)
+        else:
+            self.layers.pop(selected, None)
+            painter = p
+        painter.save()
+        try:
+            origin = self.screen(np.zeros(2))
+            sx, sy = self.sign * self.scale
+            painter.translate(*origin)
+            painter.scale(sx, sy)
+            pens = {}
+            previous = None
+            ax, ay = self.axes
+            dx, dy = 2 / self.scale, 2 / self.scale
+            left, top = self.center - np.array(
+                [self.width() + 8, self.height() + 8]
+            ) / (2 * self.scale)
+            right, bottom = 2 * self.center - [left, top]
+            for b in items:
+                x, y = b.pos[ax], b.pos[ay]
+                half_w, half_h = b.size[ax] * 0.5, b.size[ay] * 0.5
+                if any(b.rot):
+                    half_w = half_h = sum(b.size) * 0.5
+                if (
+                    x + half_w < left
+                    or y + half_h < top
+                    or x - half_w > right
+                    or y - half_h > bottom
+                ):
+                    continue
+                color = "#ff554e" if selected else b.color
+                if previous != color:
+                    if color not in pens:
+                        pen = QPen(QColor(color), 2 if selected else 1)
+                        pen.setCosmetic(True)
+                        pens[color] = pen
+                    painter.setPen(pens[color])
+                    previous = color
+                if not b.vertices and not any(b.rot):
+                    painter.drawRect(
+                        QRectF(x - half_w, y - half_h, 2 * half_w, 2 * half_h)
+                    )
+                else:
+                    painter.drawPath(self.outline(b))
+                painter.drawLine(QLineF(x - dx, y, x + dx, y))
+                painter.drawLine(QLineF(x, y - dy, x, y + dy))
+        finally:
+            painter.restore()
+            if cache:
+                painter.end()
+        if cache:
+            self.layers[selected] = (key, pix)
+            p.drawPixmap(0, 0, pix)
+
     def paintEvent(self, event):
         p = QPainter(self)
         try:
             self.grid(p)
             state = self.view.state
-            for selected in (False, True):
-                for b in state.blocks:
-                    if not b.visible or (b.id in state.selected) != selected:
-                        continue
-                    pts = self.points(b)
-                    if (pts.max(0) < 0).any() or (
-                        pts.min(0) > [self.width(), self.height()]
-                    ).any():
-                        continue
-                    p.setPen(
-                        QPen(
-                            QColor("#ff554e" if selected else b.color),
-                            2 if selected else 1,
-                        )
-                    )
-                    p.drawLines(
-                        [
-                            QLineF(QPointF(*pts[i]), QPointF(*pts[j]))
-                            for i, j in edges(b)
-                        ]
-                    )
-                    mid = self.screen(np.array(b.pos)[self.axes])
-                    x, y = map(int, mid)
-                    p.drawLine(x - 2, y, x + 2, y)
-                    p.drawLine(x, y - 2, x, y + 2)
+            if len(self.paths) > len(state.blocks) * 1.25 + 32:
+                self.paths.clear()
+            self.layer(p, state, False)
+            self.layer(p, state, True)
             parts = self.view.parts
             if self.view.mode in MODES and parts.current():
                 parts.paint(p, self.points(parts.current()))
@@ -172,11 +249,19 @@ class Plan(QWidget):
 
     def hit(self, xy):
         hits = []
+        ax, ay = self.axes
+        x, y = self.world(xy)
+        margin = 6 / self.scale
         for b in reversed(self.view.state.blocks):
             if not b.visible:
                 continue
+            hw, hh = b.size[ax] * 0.5, b.size[ay] * 0.5
+            if any(b.rot):
+                hw = hh = sum(b.size) * 0.5
+            if abs(x - b.pos[ax]) > hw + margin or abs(y - b.pos[ay]) > hh + margin:
+                continue
             pts = self.points(b)
-            segments = pts[np.asarray(edges(b), dtype=np.intp)]
+            segments = pts[edge_indices(edges(b))]
             vector = segments[:, 1] - segments[:, 0]
             delta = xy - segments[:, 0]
             along = (delta * vector).sum(1) / np.maximum((vector * vector).sum(1), 1e-9)
@@ -203,9 +288,18 @@ class Plan(QWidget):
         if self.view.mode in MODES:
             parts = self.view.parts
             ctrl = bool(e.modifiers() & Qt.ControlModifier)
-            if parts.current() and parts.marker(self.points(parts.current()), xy, ctrl):
+            keep = False
+            if parts.active() and not ctrl:
+                selected = self.points(parts.current())[list(parts.indices)]
+                markers = selected if self.view.mode == "Vertex" else [selected.mean(0)]
+                keep = any(np.linalg.norm(xy - pt) <= 10 for pt in markers)
+            if keep:
+                self.drag = (self.view.mode, pos, xy)
+            elif parts.current() and parts.marker(
+                self.points(parts.current()), xy, ctrl
+            ):
                 if parts.active() and not ctrl:
-                    self.drag = (self.view.mode, pos, None)
+                    self.drag = (self.view.mode, pos, xy)
             else:
                 hit = self.hit(xy)
                 parts.clear()
@@ -257,6 +351,11 @@ class Plan(QWidget):
             return state.add(drawn(arg, center, size, self.depth))
         delta = self.snap(pos - start)
         if mode in MODES:
+            if self.view.parts.operation != "Move":
+                axis = self.depth if self.view.parts.operation == "Rotate" else None
+                return self.view.parts.drag_transform(
+                    state, axis, float(xy[0] - arg[0])
+                )
             shift = np.zeros(3)
             shift[self.axes] = delta
             return self.view.parts.move(state, shift)
@@ -301,7 +400,8 @@ class Plan(QWidget):
         else:
             try:
                 self.view.preview = self.transform(pos, xy)
-            except ValueError:
+            except ValueError as exc:
+                self.view.message.emit(t(str(exc)))
                 self.view.preview = None
             self.view.update()
         self.update()

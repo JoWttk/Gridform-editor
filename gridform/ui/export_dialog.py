@@ -145,6 +145,12 @@ class ExportDialog(QDialog):
         self.writer.addItems(["Gridform", t("Blender (optional)")])
         if self.ext == "fbx":
             layout.addRow(t("FBX writer"), self.writer)
+        else:
+            self.colors = QComboBox()
+            self.colors.addItems(
+                [t("Roblox · embedded RGB palette"), t("Standard · material colors")]
+            )
+            layout.addRow(t("Colors"), self.colors)
         self.factor = QDoubleSpinBox()
         self.factor.setDecimals(4)
         self.factor.setRange(0.0001, 10000)
@@ -241,6 +247,11 @@ class ExportDialog(QDialog):
                 self.editor.history.state,
                 self.scope.currentIndex() == 1,
                 self.factor.value(),
+                **(
+                    {"embedded_colors": self.colors.currentIndex() == 0}
+                    if self.ext == "gltf"
+                    else {}
+                ),
             )
             if count is None:
                 return
@@ -251,7 +262,7 @@ class ExportDialog(QDialog):
         except Exception as error:
             self.editor.log(f"{self.label} export failed: {error}")
             QMessageBox.warning(
-                self, self.label + " — " + t("Export failed"), str(error)
+                self, self.label + " | " + t("Export failed"), str(error)
             )
             return
         self.editor.settings.setValue("fbx/folder", str(out.parent))

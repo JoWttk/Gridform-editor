@@ -78,3 +78,31 @@ class Geometry(unittest.TestCase):
             ),
             39,
         )
+
+    def test_component_transform(self):
+        import numpy as np
+
+        from gridform.core.polygons import faces, normal, transform_component, world
+        from gridform.core.scene import Block
+
+        b = Block("A", (5, 7, 4), (4, 4, 4), (12, 9, 8))
+        a = world(b)
+        for ids in [list(faces(b)[0]), list(faces(b)[0][:2]), [0, 2, 5]]:
+            p = a[ids]
+            center = p.mean(0)
+            fixed = list(set(range(8)) - set(ids))
+            for op, axis, value in [("Rotate", 1, 15), ("Scale", None, 1.1)]:
+                out = transform_component(b, ids, op, axis, value)
+                q = world(out)[ids]
+                np.testing.assert_allclose(world(out)[fixed], a[fixed], atol=1e-8)
+                np.testing.assert_allclose(q.mean(0), center, atol=1e-8)
+                np.testing.assert_allclose(
+                    np.linalg.norm(q - center, axis=1),
+                    np.linalg.norm(p - center, axis=1)
+                    * (1 if op == "Rotate" else value),
+                )
+        ids = list(faces(b)[0])
+        q = world(transform_component(b, ids, "Rotate", None, 20))[ids]
+        np.testing.assert_allclose(normal(q), normal(a[ids]))
+        with self.assertRaises(ValueError):
+            transform_component(b, [0], "Rotate", 1, 15)

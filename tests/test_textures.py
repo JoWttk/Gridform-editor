@@ -89,3 +89,44 @@ class MaterialTests(unittest.TestCase):
         self.path.unlink()
         self.catalog.scan()
         self.assertGreater(line(self.wall)[125, 1], 140)
+
+    def test_incremental_render(self):
+        from gridform.core.polygons import primitive
+
+        try:
+            ctx = gl.create_standalone_context(backend="egl")
+        except Exception as exc:
+            self.skipTest(str(exc))
+        self.addCleanup(ctx.release)
+        f = ctx.simple_framebuffer((256, 256))
+        self.addCleanup(f.release)
+        r = Renderer(ctx, self.catalog)
+        self.addCleanup(r.release)
+        camera = Camera((0, 0, 14), 0, 0)
+        box = Block("box", (5, 0, 0), (2, 2, 2))
+        mesh = primitive("Cylinder", 12, "mesh")
+        walls = tuple(
+            replace(self.wall, id=str(i), pos=(500 + i, 0, 0)) for i in range(900)
+        )
+        base = State((box, mesh, *walls))
+        edit = State(
+            (
+                replace(box, pos=(2, 0, 0)),
+                replace(mesh, color="#00ff00"),
+                replace(walls[0], pos=(-5, 0, 0)),
+                *walls[1:],
+            ),
+            frozenset(["0", box.id]),
+        )
+        for state in [base, edit, base, edit, State((box, self.wall)), State(), base]:
+            r.draw(f, camera, state, 1, 0)
+            image = f.read()
+            fresh = Renderer(ctx, self.catalog)
+            try:
+                fresh.polygons.update(state)
+                fresh.polygons.visibility = None
+                fresh.draw(f, camera, state, 1, 0)
+                self.assertEqual(image == f.read(), True)
+                self.assertEqual(ctx.error, "GL_NO_ERROR")
+            finally:
+                fresh.release()

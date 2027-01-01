@@ -1,6 +1,30 @@
 # Changelog
 
-## Unreleased
+## 0.6.5
+
+- Embed a shared RGB palette in glTF exports by default. Keep projected UVs and material factors available in standard mode.
+- Recover RGB values from Gridform palette materials on import. Add a five-color test scene.
+
+## 0.6.4
+
+- Keep the active face, edge or vertex selection when switching between move, rotation and scale.
+- Rotate or scale components around their centroid in the camera and orthographic views.
+- Enter precise angles with Ctrl+T, including rotation around the selected face normal.
+
+## 0.6.3
+
+- Cache orthographic layers separately for the selection and the rest of the map.
+- Filter picking candidates by projected bounds and skip off-screen component markers.
+- Reuse hierarchy rows and icons when transforms change.
+- Update changed GPU buffer ranges and cull off-screen triangle chunks in large polygon batches.
+- Reduce mesh processing during the import preview and serialize immutable project data directly.
+
+## 0.6.2
+
+- Limit wheel speed changes to the current flight. Shift accelerates while held. Ctrl+Home restores the default speed.
+- Maintain playtest movement during frame times up to 200 ms.
+- Compare scene bounds with an R6 and scale uniformly from a detected rig, known measurement or unit.
+- Add 12 editable primitives and a separate always-on-top reference window.
 
 - Keep the transform toolbar visible when restoring a saved window layout.
 - Set and persist viewport fly speed from Preferences.

@@ -18,6 +18,12 @@ def player(*blocks):
 
 
 class PlayTests(unittest.TestCase):
+    def test_slow_frame(self):
+        p = player()
+        before = p.pos.copy()
+        p.tick(0.15, 0, 1, False, False)
+        self.assertAlmostEqual(np.linalg.norm(p.pos - before), 2.4)
+
     def test_jump_and_landing(self):
         p = player()
         p.tick(0.016, 0, 0, True, False)

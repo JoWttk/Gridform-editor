@@ -4,7 +4,7 @@ import os
 import re
 import tempfile
 from collections import Counter
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from uuid import uuid4
 
@@ -234,7 +234,7 @@ def save(path: Path, state: State, camera: dict, step: float, snap: bool):
         camera=camera,
         grid=step,
         snap=snap,
-        blocks=[asdict(b) for b in state.blocks],
+        blocks=[vars(b).copy() for b in state.blocks],
     )
     if data["version"] == 3:
         for item in data["blocks"]:
@@ -244,7 +244,7 @@ def save(path: Path, state: State, camera: dict, step: float, snap: bool):
     )
     try:
         with f:
-            json.dump(data, f, allow_nan=False, indent=2)
+            f.write(json.dumps(data, allow_nan=False, separators=(",", ": ")))
         os.replace(f.name, path)
     finally:
         Path(f.name).unlink(missing_ok=True)

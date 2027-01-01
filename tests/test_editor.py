@@ -451,13 +451,12 @@ class EditorTests(unittest.TestCase):
         self.assertTrue(self.w.workspace.single)
         self.assertFalse(self.v.isHidden())
         self.assertTrue(all(view.isHidden() for view in self.w.workspace.plans))
-        self.assertEqual(
-            self.w.settings.value("viewport_appearance"), "3d"
-        )
+        self.assertEqual(self.w.settings.value("viewport_appearance"), "3d")
         other = Editor(Path(self.tmp.name))
         self.assertTrue(other.workspace.single)
         self.assertFalse(other.view.isHidden())
         self.assertTrue(all(view.isHidden() for view in other.workspace.plans))
+
         def show_four_windows():
             dialog = QApplication.activeModalWidget()
             choice = dialog.findChild(QComboBox, "viewportAppearance")
@@ -603,9 +602,19 @@ class EditorTests(unittest.TestCase):
         self.app.processEvents()
         self.assertTrue(ref.isVisible())
         self.assertEqual(len(ref.canvas.scene().items()), 1)
-        ref.setFloating(True)
+        self.assertTrue(ref.isWindow())
+        self.assertIsNone(ref.parentWidget())
+        self.assertTrue(ref.windowFlags() & Qt.WindowStaysOnTopHint)
+        self.w.showMinimized()
+        self.app.processEvents()
+        self.assertTrue(ref.isVisible())
+        ref.close()
+        ref.present()
+        self.assertTrue(ref.isVisible())
         ref.canvas.fit()
         ref.clear()
+        self.w.close()
+        self.assertFalse(ref.isVisible())
         self.assertFalse(ref.canvas.scene().items())
         self.assertIs(old, self.w.history.state)
 
@@ -759,3 +768,151 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(b, right)
         self.assertNotEqual(a.pos, left.pos)
         self.assertEqual(left.group, right.group)
+
+    def test_flight_speed(self):
+        from unittest.mock import Mock
+
+        import numpy as np
+
+        v = self.v
+        v.speed = 42.5
+        QTest.mousePress(v, Qt.RightButton)
+        wheel = Mock()
+        wheel.angleDelta.return_value = QPoint(0, -1200)
+        v.wheelEvent(wheel)
+        self.assertLess(v.flight_speed, v.speed)
+        QTest.mouseRelease(v, Qt.RightButton)
+        self.assertIsNone(v.flight_speed)
+        self.assertEqual(v.speed, 42.5)
+        with (
+            patch("gridform.ui.viewport.QGuiApplication") as gui,
+            patch("gridform.ui.viewport.monotonic", return_value=1.0),
+        ):
+            for mod, mult in [(Qt.ShiftModifier, 3), (Qt.NoModifier, 1)]:
+                gui.queryKeyboardModifiers.return_value = mod
+                before = v.camera.eye.copy()
+                v.previous = 0.9
+                v.keys.add(ord("W"))
+                v.tick()
+                self.assertAlmostEqual(
+                    np.linalg.norm(v.camera.eye - before), 4.25 * mult, places=4
+                )
+        QTest.keyClick(v, Qt.Key_Home, Qt.ControlModifier)
+        self.assertEqual(v.speed, 16)
+        self.assertEqual(self.w.settings.value("viewport_speed", type=float), 16)
+
+    def test_plan_cache(self):
+        from dataclasses import replace
+
+        from gridform.core.scene import Block, State
+
+        b = Block("A", (0, 0, 0), (3, 3, 3))
+        w = self.w
+        w.reset(State((b,), frozenset([b.id])))
+        plan = w.workspace.plans[0]
+        row = w.hierarchy.rows[b.id]
+        before = plan.grab().toImage()
+        w.commit("Move", State((replace(b, pos=(5, 0, 0)),), frozenset([b.id])))
+        self.assertIs(row, w.hierarchy.rows[b.id])
+        self.assertNotEqual(before, plan.grab().toImage())
+        w.travel(False)
+        self.assertEqual(before, plan.grab().toImage())
+        w.history.select([])
+        w.refresh()
+        self.assertNotEqual(before, plan.grab().toImage())
+
+    def test_face_tools(self):
+        import numpy as np
+
+        from gridform.core.polygons import world
+        from gridform.core.scene import Block, State
+
+        b = Block("cube", (0, 0, 0), (6, 6, 6))
+        self.w.reset(State().add(b))
+        self.w.frame()
+        v = self.v
+        QTest.keyClick(v, Qt.Key_3)
+        QTest.mouseClick(v, Qt.LeftButton, pos=v.rect().center())
+        self.assertTrue(v.parts.active())
+        ids = list(v.parts.indices)
+        other = sorted(set(range(8)) - set(ids))
+        initial = world(b)
+        axis = int(np.argmax(np.ptp(initial[ids], axis=0)))
+        for key, name in [
+            (Qt.Key_E, "Rotate"),
+            (Qt.Key_R, "Scale"),
+            (Qt.Key_W, "Move"),
+        ]:
+            QTest.keyClick(v, key)
+            self.assertEqual(v.mode, "Face")
+            self.assertEqual(v.parts.operation, name)
+            _, o, d, _ = next(h for h in v.handles() if h[0] == axis)
+            start = QPoint(*map(round, o + d * 44))
+            end = QPoint(*map(round, o + d * 69))
+            before = world(v.parts.current()).copy()
+            QTest.mousePress(v, Qt.LeftButton, pos=start)
+            QTest.mouseMove(v, end)
+            QTest.mouseRelease(v, Qt.LeftButton, pos=end)
+            after = world(v.parts.current())
+            self.assertFalse(np.allclose(after, before))
+            np.testing.assert_allclose(after[other], initial[other], atol=1e-8)
+            if name != "Move":
+                np.testing.assert_allclose(
+                    after[ids].mean(0), initial[ids].mean(0), atol=1e-8
+                )
+        QTest.keyClick(v, Qt.Key_1)
+        QTest.keyClick(v, Qt.Key_E)
+        self.assertEqual(v.mode, "Rotate")
+
+    def test_component_angle(self):
+        import numpy as np
+
+        from gridform.core.polygons import faces, world
+
+        self.draw()
+        self.w.tool("Face")
+        b = self.v.parts.current()
+        self.v.parts.choose(b, faces(b)[0], 0)
+        with (
+            patch(
+                "gridform.ui.modeling.QInputDialog.getItem", return_value=("Z", True)
+            ),
+            patch(
+                "gridform.ui.modeling.QInputDialog.getDouble", return_value=(12.5, True)
+            ),
+        ):
+            QTest.keyClick(self.v, Qt.Key_T, Qt.ControlModifier)
+        after = self.v.parts.current()
+        self.assertFalse(np.allclose(world(b), world(after)))
+        self.w.travel(False)
+        self.assertEqual(self.v.parts.current(), b)
+        self.w.travel(True)
+        self.assertEqual(self.v.parts.current(), after)
+
+    def test_plan_component_rotate_scale(self):
+        import numpy as np
+
+        from gridform.core.polygons import faces, world
+        from gridform.core.scene import Block, State
+
+        b = Block("box", (0, 0, 0), (5, 5, 5))
+        self.w.reset(State().add(b))
+        self.w.tool("Face")
+        plan = self.w.workspace.plans[0]
+        face = next(
+            i
+            for i, f in enumerate(faces(b))
+            if np.ptp(world(b)[list(f), plan.depth]) == 0
+        )
+        ids = list(faces(b)[face])
+        self.v.parts.choose(b, ids, face)
+        for mode in ["Rotate", "Scale"]:
+            self.w.tool(mode)
+            before = self.v.parts.current()
+            pt = QPoint(*map(round, plan.points(before)[ids].mean(0)))
+            end = pt + QPoint(25, 0)
+            QTest.mousePress(plan, Qt.LeftButton, pos=pt)
+            QTest.mouseMove(plan, end)
+            QTest.mouseRelease(plan, Qt.LeftButton, pos=end)
+            self.assertEqual(self.v.parts.face, face)
+            self.assertNotEqual(self.v.parts.current(), before)

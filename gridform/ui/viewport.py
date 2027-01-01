@@ -5,7 +5,7 @@ from time import monotonic
 import moderngl
 import numpy as np
 from PySide6.QtCore import QPointF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QCursor, QPainter, QPen
+from PySide6.QtGui import QColor, QCursor, QGuiApplication, QPainter, QPen
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 
 from gridform.core.polygons import drawn
@@ -17,6 +17,7 @@ from gridform.rendering.renderer import Renderer
 
 from .components import MODES, Components
 from .language import t
+from .speed import DEFAULT_SPEED, MAX_SPEED, MIN_SPEED
 
 LEFT, RIGHT, MIDDLE = Qt.LeftButton, Qt.RightButton, Qt.MiddleButton
 AXES = ("#ff7269", "#80d493", "#62a6ff")
@@ -55,7 +56,8 @@ class Viewport(QOpenGLWidget):
         self.drag = None
         self.nav = None
         self.keys = set()
-        self.speed = 32-16
+        self.speed = DEFAULT_SPEED
+        self.flight_speed = None
         self.renderer = None
         self.failure = ""
         self.setMouseTracking(True)
@@ -146,7 +148,10 @@ class Viewport(QOpenGLWidget):
     def overlay(self, p):
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(QColor("#d5dce6"))
-        p.drawText(7, 16, t("camera") + "  /  " + t(self.mode).lower())
+        label = t("camera") + "  /  " + t(self.mode).lower()
+        if self.mode in MODES and self.parts.active():
+            label += "  ·  " + t(self.parts.operation) + "  W / E / R"
+        p.drawText(7, 16, label)
         if self.mode in MODES and self.parts.current():
             self.parts.paint(p, self.parts.project(self.parts.current()), True)
         if self.failure:
@@ -183,6 +188,9 @@ class Viewport(QOpenGLWidget):
         )
 
     def cancel(self):
+        if self.flight_speed is not None:
+            self.flight_speed = None
+            self.message.emit("")
         self.preview = self.drag = self.nav = None
         self.unsetCursor()
         self.timer.stop()
@@ -216,7 +224,10 @@ class Viewport(QOpenGLWidget):
                 self.pending = self.parts.create()
             return
         alt = bool(e.modifiers() & Qt.AltModifier)
-        for i, o, d, units in [] if alt and self.mode not in MODES else self.handles():
+        skip = (alt and self.mode not in MODES) or (
+            self.mode == "Vertex" and e.modifiers() & Qt.ControlModifier
+        )
+        for i, o, d, units in [] if skip else self.handles():
             v = xy - o
             if 5 < v @ d < 83 and abs(v @ np.array([-d[1], d[0]])) < 9:
                 self.drag = (self.mode, xy, i, d, units)
@@ -261,7 +272,8 @@ class Viewport(QOpenGLWidget):
         if self.drag:
             try:
                 self.preview = self.transform(xy, point)
-            except ValueError:
+            except ValueError as exc:
+                self.message.emit(t(str(exc)))
                 self.preview = None
             self.update()
 
@@ -279,6 +291,8 @@ class Viewport(QOpenGLWidget):
             pos[1] += size[1] / 2
             return state.add(drawn(self.pending, pos, size))
         i, d, units = rest
+        if mode in MODES and self.parts.operation != "Move":
+            return self.parts.drag_transform(state, i, float((xy - start) @ d))
         amount = float((xy - start) @ d) * (0.6 if mode == "Rotate" else units)
         step = 15 if mode == "Rotate" else self.step
         if self.snap:
@@ -311,9 +325,12 @@ class Viewport(QOpenGLWidget):
     def wheelEvent(self, e):
         n = e.angleDelta().y() / 120
         if self.nav == RIGHT:
-            self.speed = float(np.clip(self.speed * 1.22**n, 1, 512))
+            base = self.flight_speed if self.flight_speed is not None else self.speed
+            self.flight_speed = float(
+                np.clip(base * 1.22 ** np.clip(n, -40, 40), MIN_SPEED, MAX_SPEED)
+            )
             self.message.emit(
-                f"{t('Fly speed')}  {self.unit.text(self.speed)} {self.unit.symbol}/s"
+                f"{t('Fly speed')}  {self.unit.text(self.flight_speed)} {self.unit.symbol}/s"
             )
         elif not self.drag:
             self.camera.eye += self.camera.basis()[2] * n * self.speed * 0.16
@@ -321,7 +338,7 @@ class Viewport(QOpenGLWidget):
 
     def tick(self):
         now = monotonic()
-        dt = min(0.1, now - self.previous)
+        dt = min(0.25, max(0, now - self.previous))
         self.previous = now
         r, _, f = self.camera.basis()
 
@@ -330,18 +347,18 @@ class Viewport(QOpenGLWidget):
 
         v = f * axis("W", "S") + r * axis("D", "A") + np.array([0, axis("E", "Q"), 0])
         if v.any():
-            self.camera.eye += (
-                v
-                / np.linalg.norm(v)
-                * dt
-                * self.speed
-                * (0.333 if Qt.Key_Shift in self.keys else 1)
-            )
+            speed = self.flight_speed if self.flight_speed is not None else self.speed
+            boost = QGuiApplication.queryKeyboardModifiers() & Qt.ShiftModifier
+            self.camera.eye += v / np.linalg.norm(v) * dt * speed * (3 if boost else 1)
             self.update()
 
     def event(self, e):
         from PySide6.QtCore import QEvent
 
+        if e.type() in (QEvent.WindowDeactivate, QEvent.Hide) and getattr(
+            self, "nav", None
+        ):
+            self.cancel()
         if e.type() == QEvent.ShortcutOverride and (self.nav or self.drag):
             e.accept()
             return True
@@ -350,7 +367,7 @@ class Viewport(QOpenGLWidget):
     def keyPressEvent(self, e):
         if e.key() == Qt.Key_Escape:
             self.cancel()
-        elif self.nav:
+        elif self.nav and e.key() in map(ord, "WASDEQ"):
             self.keys.add(e.key())
         else:
             super().keyPressEvent(e)
